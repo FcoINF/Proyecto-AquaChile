@@ -37,16 +37,18 @@ object ReglasSecciones {
         )
     } ?: EstadoSeccion.SIN_REGISTRAR
 
-    fun tareas(t: ChecklistTareas?) = t?.let {
-        estado(it.estado, it.items.isNotEmpty() && it.items.all { item -> item.descripcion.isNotBlank() && item.verificada })
+    fun tareas(t: ChecklistTareas?, exigirRiesgos: Boolean = true) = t?.let {
+        estado(it.estado, it.items.isNotEmpty() && it.items.all { item ->
+            item.descripcion.isNotBlank() && item.verificada && (!exigirRiesgos || !item.riesgos.isNullOrBlank())
+        })
     } ?: EstadoSeccion.SIN_REGISTRAR
 
-    fun estados(r: ResumenFaena): Map<String, EstadoSeccion> = linkedMapOf(
+    fun estados(r: ResumenFaena, exigirRiesgos: Boolean = true): Map<String, EstadoSeccion> = linkedMapOf(
         "Apertura" to apertura(r.apertura),
         "Checklist" to (if (r.checklist != null && r.checklist.idFaena != r.apertura.id)
             EstadoSeccion.BORRADOR else checklist(r.checklist)),
         "AST" to ast(r.ast),
         "Encuesta de salud" to encuesta(r.encuesta),
-        "Checklist de tareas" to tareas(r.tareas)
+        "Checklist de tareas" to tareas(r.tareas, exigirRiesgos)
     )
 }

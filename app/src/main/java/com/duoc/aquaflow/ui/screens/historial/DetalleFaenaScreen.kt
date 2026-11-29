@@ -40,6 +40,7 @@ import com.duoc.aquaflow.ui.components.CierreFaenaFormulario
 import com.duoc.aquaflow.ui.components.DatosMediciones
 import com.duoc.aquaflow.ui.components.EvidenciasGaleria
 import com.duoc.aquaflow.ui.components.Guardando
+import com.duoc.aquaflow.ui.components.ListadoTareas
 import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.components.SemaforoFaena
 import com.duoc.aquaflow.ui.components.AquaSectionCard
@@ -95,7 +96,7 @@ fun DetalleFaenaScreen(
     val apertura = resumen.apertura
     val decision = faena.decision
     val resultado = ReglasDecision.resultado(resumen)
-    val faltantes = ReglasDecision.faltantes(resumen)
+    val faltantes = ReglasDecision.faltantes(resumen, exigirRiesgos = decision == null)
     val estados = ReglasSecciones.estados(resumen)
     var confirmarRetiro by androidx.compose.runtime.saveable.rememberSaveable(apertura.id) {
         androidx.compose.runtime.mutableStateOf(false)
@@ -226,6 +227,11 @@ fun DetalleFaenaScreen(
             item { SeccionCondiciones(apertura) }
             item { SeccionChecklist(resumen.checklist, estados.getValue("Checklist")) }
             item { SeccionAst(resumen.ast) }
+            if (resumen.tareas != null) item {
+                SeccionDetalle(titulo = "Checklist de tareas", icono = Icons.AutoMirrored.Filled.Assignment) {
+                    ListadoTareas(resumen.tareas.items)
+                }
+            }
 
             item {
                 SeccionDecision(

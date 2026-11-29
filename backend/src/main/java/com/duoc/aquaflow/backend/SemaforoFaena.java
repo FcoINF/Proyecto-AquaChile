@@ -13,6 +13,7 @@ import static com.duoc.aquaflow.backend.ExpedienteDatos.*;
 
 @Component
 public class SemaforoFaena {
+    static final String MENSAJE_RIESGOS_TAREAS = "Registra los riesgos de cada tarea y confirma su revisión.";
     public enum Nivel { VERDE, AMARILLO, ROJO }
     public record Evaluacion(Nivel nivel, List<String> bloqueos, List<String> observaciones) {}
 
@@ -35,7 +36,7 @@ public class SemaforoFaena {
         this.calbucoMin = calbucoMin;
     }
 
-    Evaluacion evaluar(AperturaDatos apertura, ExpedienteDatos datos, Set<Equipo> capturas) {
+    Evaluacion evaluar(AperturaDatos apertura, ExpedienteDatos datos, Set<Equipo> capturas, boolean exigirRiesgos) {
         var bloqueos = new ArrayList<String>();
         var observaciones = new ArrayList<String>();
         var erroresApertura = validator.validate(apertura).stream()
@@ -87,7 +88,9 @@ public class SemaforoFaena {
         } else if (ast.requiereNuevoAst() || ast.respuestas().contains(false)) {
             observaciones.add("El AST requiere revisión.");
         }
-        if (datos.tareas().isEmpty() || datos.tareas().stream().anyMatch(tarea -> !tarea.verificada())) {
+        if (exigirRiesgos && !datos.tareasConRiesgosVerificados()) {
+            bloqueos.add(MENSAJE_RIESGOS_TAREAS);
+        } else if (!exigirRiesgos && (datos.tareas().isEmpty() || datos.tareas().stream().anyMatch(tarea -> !tarea.verificada()))) {
             bloqueos.add("Completa la lista de tareas y verifica todos sus ítems.");
         }
 

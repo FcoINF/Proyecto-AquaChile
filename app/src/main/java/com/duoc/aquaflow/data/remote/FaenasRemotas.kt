@@ -3,6 +3,7 @@ package com.duoc.aquaflow.data.remote
 import android.content.Context
 import android.net.Uri
 import com.duoc.aquaflow.data.local.EvidenciasFotos
+import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -245,6 +246,10 @@ class FaenasRemotas(val url: String) {
         val id = resumen.apertura.id
         val previo = expediente(id)
         if (previo?.publicado == true && previo.operacion == operacion) return@withContext
+        val tareas = requireNotNull(resumen.tareas)
+        check(ReglasSecciones.tareas(tareas) == EstadoSeccion.COMPLETA) {
+            "Registra los riesgos de cada tarea y confirma su revisión."
+        }
         guardar(resumen.apertura)
         val checklist = requireNotNull(resumen.checklist)
         val asignadas = checklist.fotosAsociadasPorEquipo()
@@ -256,7 +261,7 @@ class FaenasRemotas(val url: String) {
                 metadatos?.coincide.takeIf { metadatos?.referencia != null })
         }
         val datos = PrechequeoRemoto(inspecciones, SaludRemota(requireNotNull(resumen.encuesta)),
-            AstRemoto(requireNotNull(resumen.ast)), requireNotNull(resumen.tareas).items)
+            AstRemoto(requireNotNull(resumen.ast)), tareas.items)
         val auth = sesionActiva()
         check(previo?.decision == null) { "Jefatura ya registró una decisión para este expediente." }
         val actual = consultar { api.prechequeo(auth, id, previo?.version ?: 0, false, operacion,

@@ -203,15 +203,22 @@ object FaenaCodec {
     fun tareasATexto(t: ChecklistTareas): String = JSONObject()
         .put("estado", ReglasSecciones.tareas(t).name)
         .put("items", JSONArray().also { arr -> t.items.forEach {
-            arr.put(JSONObject().put("descripcion", it.descripcion).put("verificada", it.verificada))
+            arr.put(JSONObject()
+                .put("descripcion", it.descripcion)
+                .put("verificada", it.verificada)
+                .put("riesgos", it.riesgos))
         } }).toString()
 
     fun tareasDesde(texto: String): ChecklistTareas? = runCatching {
         val o = JSONObject(texto)
         ChecklistTareas(o.getJSONArray("items").objetos().map {
-            TareaFaena(it.getString("descripcion"), it.getBoolean("verificada"))
+            TareaFaena(
+                descripcion = it.getString("descripcion"),
+                verificada = it.getBoolean("verificada"),
+                riesgos = if (it.isNull("riesgos")) null else it.getString("riesgos")
+            )
         }, estadoDesde(o))
-    }.getOrNull()?.let { it.copy(estado = ReglasSecciones.tareas(it)) }
+    }.getOrNull()?.let { it.copy(estado = ReglasSecciones.tareas(it, exigirRiesgos = false)) }
 
     fun inicioATexto(i: RegistroInicio): String = JSONObject()
         .put("iniciadoPor", i.iniciadoPor).put("iniciadoEn", i.iniciadoEn).toString()

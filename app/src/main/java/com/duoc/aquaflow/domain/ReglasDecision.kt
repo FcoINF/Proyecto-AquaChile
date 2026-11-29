@@ -16,8 +16,8 @@ data class EvaluacionFaena(val resultado: ResultadoFaena, val motivos: List<Stri
 object ReglasDecision {
 
     // Partes de la faena que todavía no están completas
-    fun faltantes(resumen: ResumenFaena): List<String> =
-        ReglasSecciones.estados(resumen).filterValues { it != EstadoSeccion.COMPLETA }.keys.toList()
+    fun faltantes(resumen: ResumenFaena, exigirRiesgos: Boolean = true): List<String> =
+        ReglasSecciones.estados(resumen, exigirRiesgos).filterValues { it != EstadoSeccion.COMPLETA }.keys.toList()
 
     // Una decisión necesita el expediente completo, incluso cuando ya se conoce su semáforo.
     fun resultado(resumen: ResumenFaena): ResultadoFaena? {

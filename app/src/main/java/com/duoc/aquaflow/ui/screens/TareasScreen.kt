@@ -38,7 +38,7 @@ fun TareasScreen(
 ) {
     LaunchedEffect(id, vm) { vm.cargar(inicial) }
     val items by vm.items.collectAsState()
-    var error by remember { mutableStateOf<String?>(null) }
+    var mostrarErrores by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = FondoTareas,
@@ -65,7 +65,7 @@ fun TareasScreen(
                 Button(
                     onClick = {
                         val tareas = vm.validar()
-                        if (tareas == null) error = "Registra y verifica al menos una tarea; completa todas las tareas agregadas."
+                        if (tareas == null) mostrarErrores = true
                         else onGuardar(tareas)
                     },
                     enabled = !ocupado,
@@ -89,32 +89,50 @@ fun TareasScreen(
             item { ProgresoTareas() }
             item {
                 Text(
-                    "Registra las tareas previstas y confirma su preparación antes de solicitar autorización.",
+                    "Describe cada tarea y sus riesgos. Confirma que entiendes los riesgos y que verificaste la preparación.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             itemsIndexed(items) { indice, tarea ->
+                val faltanRiesgos = tarea.riesgos.isNullOrBlank()
+                val faltaDescripcion = tarea.descripcion.isBlank()
+                val puedeVerificar = !faltanRiesgos && !faltaDescripcion
+                val etiquetaVerificacion = "Verifiqué la preparación y entiendo los riesgos"
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = tarea.descripcion,
-                            onValueChange = { vm.cambiar(indice, it); error = null },
+                            onValueChange = { vm.cambiar(indice, it) },
                             label = { Text("Tarea ${indice + 1}") },
+                            isError = mostrarErrores && faltaDescripcion,
+                            enabled = !ocupado,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = tarea.riesgos.orEmpty(),
+                            onValueChange = { vm.cambiarRiesgos(indice, it) },
+                            label = { Text("Riesgos asociados") },
+                            placeholder = { Text("Describe el riesgo y, si aplica, su medida de control") },
+                            isError = mostrarErrores && faltanRiesgos,
+                            maxLines = 4,
                             enabled = !ocupado,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularCheckbox(
-                                checked = tarea.verificada,
-                                onCheckedChange = { vm.verificar(indice, it); error = null },
-                                contentDescription = "Preparación verificada de la tarea ${indice + 1}",
-                                enabled = !ocupado
+                                checked = puedeVerificar && tarea.verificada,
+                                onCheckedChange = { vm.verificar(indice, it) },
+                                contentDescription = "$etiquetaVerificacion · Tarea ${indice + 1}",
+                                enabled = !ocupado && puedeVerificar
                             )
-                            Text("Preparación verificada", modifier = Modifier.weight(1f))
+                            Text(etiquetaVerificacion, modifier = Modifier.weight(1f))
                             IconButton(onClick = { vm.quitar(indice) }, enabled = !ocupado) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Quitar tarea ${indice + 1}")
                             }
+                        }
+                        if (mostrarErrores && puedeVerificar && !tarea.verificada) {
+                            Text("Confirma la revisión de esta tarea.", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -129,6 +147,13 @@ fun TareasScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Agregar tarea")
                 }
+            }
+            val error = when {
+                !mostrarErrores -> null
+                items.isEmpty() -> "Agrega al menos una tarea."
+                items.any { it.descripcion.isBlank() || it.riesgos.isNullOrBlank() || !it.verificada } ->
+                    "Completa la descripción, los riesgos y la confirmación de cada tarea."
+                else -> null
             }
             (errorExterno ?: error)?.let { mensaje ->
                 item { Text(mensaje, color = MaterialTheme.colorScheme.error) }

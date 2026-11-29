@@ -73,7 +73,8 @@ interface PreChequeoDao {
         check(com.duoc.aquaflow.domain.ReglasCierre.puedeIniciar(faena, usuario)) {
             "Solo el supervisor propietario puede iniciar una faena autorizada, una vez."
         }
-        check(ReglasDecision.faltantes(faena.resumen).isEmpty()) { "El expediente está incompleto." }
+        // Una faena ya autorizada puede haberse registrado antes del requisito de riesgos por tarea.
+        check(ReglasDecision.faltantes(faena.resumen, exigirRiesgos = false).isEmpty()) { "El expediente está incompleto." }
         check(ReglasDecision.evaluar(faena.resumen).resultado != ResultadoFaena.REQUIERE_REVISION) {
             "El expediente presenta un bloqueo crítico."
         }

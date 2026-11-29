@@ -39,7 +39,13 @@ public record ExpedienteDatos(
     public record Paso(@NotBlank @Size(max = 250) String tarea, @NotBlank @Size(max = 250) String peligro,
                        @NotBlank @Size(max = 250) String control, boolean critico) {}
 
-    public record Tarea(@NotBlank @Size(max = 250) String descripcion, boolean verificada) {}
+    public record Tarea(@NotBlank @Size(max = 250) String descripcion, boolean verificada,
+                        @Size(max = 500) String riesgos) {}
+
+    boolean tareasConRiesgosVerificados() {
+        return !tareas.isEmpty() && tareas.stream().allMatch(tarea ->
+                tarea.verificada() && tarea.riesgos() != null && !tarea.riesgos().isBlank());
+    }
 
     public record SolicitudDecision(@NotNull Resultado resultado, @Size(max = 1000) String motivo) {}
 

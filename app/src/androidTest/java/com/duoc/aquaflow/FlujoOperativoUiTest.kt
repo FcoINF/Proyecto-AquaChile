@@ -15,16 +15,17 @@ import org.junit.Test
 class FlujoOperativoUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun tareasExigenDescripcionYConfirmacionYPermitenBorrador() {
+    @Test fun tareasExigenDescripcionRiesgosYConfirmacionYPermitenBorrador() {
         var guardado: ChecklistTareas? = null
         var borrador: ChecklistTareas? = null
         compose.setContent { AquaFlowTheme { TareasScreen("prueba", null, false, null, { guardado = it }, { borrador = it }, {}) } }
         compose.onNodeWithText("Guardar tareas y revisar").performClick()
-        compose.onNodeWithText("Registra y verifica", substring = true).assertExists()
+        compose.onNodeWithText("Agrega al menos una tarea.").assertExists()
         compose.onNodeWithText("Agregar tarea").performScrollTo().performClick()
         compose.onNodeWithText("Tarea 1").performScrollTo().performTextInput("Inspección de red")
         compose.onNodeWithText("Guardar borrador").performClick()
         compose.runOnIdle { assertEquals(EstadoSeccion.BORRADOR, borrador!!.estado); assertNull(guardado) }
+        compose.onNodeWithText("Riesgos asociados").performScrollTo().performTextInput("Enredo con la red")
         compose.onNode(isToggleable()).performScrollTo().performClick()
         compose.onNodeWithText("Guardar tareas y revisar").performClick()
         compose.runOnIdle { assertEquals(EstadoSeccion.COMPLETA, guardado!!.estado); assertTrue(guardado!!.items.single().verificada) }

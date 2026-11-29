@@ -35,6 +35,7 @@ import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.fotosAsociadasPorEquipo
 import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.ListadoTareas
 import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.components.DatosMediciones
 import com.duoc.aquaflow.ui.components.SemaforoFaena
@@ -158,11 +159,7 @@ fun ResumenFaenaScreen(
 
             Seccion("Checklist de tareas") {
                 Text("Estado: ${estados.getValue("Checklist de tareas").texto}")
-                val tareas = resumen.tareas?.items.orEmpty()
-                if (tareas.isEmpty()) Text("Sin tareas registradas")
-                tareas.forEach { tarea ->
-                    Text("${if (tarea.verificada) "✓" else "•"} ${tarea.descripcion.ifBlank { "Tarea sin descripción" }}")
-                }
+                ListadoTareas(resumen.tareas?.items.orEmpty())
             }
 
             errorExterno?.let { Text(it, color = MaterialTheme.colorScheme.error) }

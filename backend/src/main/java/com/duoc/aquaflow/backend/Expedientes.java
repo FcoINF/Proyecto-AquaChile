@@ -56,6 +56,9 @@ class Expedientes {
         faenas.bloquear(id, supervisor);
         var apertura = faenas.consultar(id, supervisor);
         exigir(apertura.cierre() == null, "La faena ya tiene un cierre.");
+        if (publicar) {
+            exigir(datos.tareasConRiesgosVerificados(), SemaforoFaena.MENSAJE_RIESGOS_TAREAS);
+        }
         var anterior = buscar(id);
         var equipos = EnumSet.noneOf(Equipo.class);
         for (Inspeccion inspeccion : datos.checklist()) {
@@ -123,7 +126,7 @@ class Expedientes {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica el motivo del rechazo.");
         }
         if (solicitud.resultado() == Resultado.AUTORIZADA) {
-            var evaluacion = evaluar(faenas.consultar(id, null), fila.datos(), fotos(id));
+            var evaluacion = evaluar(faenas.consultar(id, null), fila, fotos(id));
             bloquearSiCorresponde(id, "APROBACION", jefe, evaluacion);
             if (evaluacion.nivel() == SemaforoFaena.Nivel.AMARILLO && (motivo == null || motivo.isEmpty())) {
                 throw faenas.registrarBloqueo(id, "APROBACION", jefe,
@@ -169,7 +172,7 @@ class Expedientes {
                     "Ya existe un cierre distinto para esta faena.");
             return existente;
         }
-        bloquearSiCorresponde(id, "CIERRE", supervisor, evaluar(apertura, fila.datos(), fotos(id)));
+        bloquearSiCorresponde(id, "CIERRE", supervisor, evaluar(apertura, fila, fotos(id)));
         if (fila.inicio() == null || fila.decision() == null || fila.decision().resultado() != Resultado.AUTORIZADA) {
             throw faenas.registrarBloqueo(id, "CIERRE", supervisor, "La faena debe estar autorizada y en ejecución.");
         }
@@ -248,11 +251,11 @@ class Expedientes {
         invalidarComparacion(id, fila.datos(), equipo);
     }
 
-    private SemaforoFaena.Evaluacion evaluar(Faenas.Apertura apertura, ExpedienteDatos datos, List<Foto> fotos) {
+    private SemaforoFaena.Evaluacion evaluar(Faenas.Apertura apertura, Fila fila, List<Foto> fotos) {
         var capturas = EnumSet.noneOf(Equipo.class);
         fotos.stream().filter(foto -> foto.tipo() == TipoFoto.CAPTURA)
                 .forEach(foto -> capturas.add(foto.equipo()));
-        return semaforo.evaluar(apertura.datos(), datos, capturas);
+        return semaforo.evaluar(apertura.datos(), fila.datos(), capturas, fila.decision() == null);
     }
 
     private void bloquearSiCorresponde(UUID id, String operacion, String responsable, SemaforoFaena.Evaluacion evaluacion) {
@@ -266,7 +269,7 @@ class Expedientes {
         var fila = fila(id);
         var fotos = fotos(id);
         return new Expediente(apertura, fila.version(), fila.datos(), fotos, fila.decision(), fila.inicio(),
-                bitacora(apertura), evaluar(apertura, fila.datos(), fotos), fila.publicado(), fila.operacion());
+                bitacora(apertura), evaluar(apertura, fila, fotos), fila.publicado(), fila.operacion());
     }
 
     private Bitacora bitacora(Faenas.Apertura apertura) {
