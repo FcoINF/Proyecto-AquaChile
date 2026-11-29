@@ -228,7 +228,7 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
         }
 
         composable(Ruta.BORRADORES) {
-            usuario?.let { actual ->
+            usuario?.takeIf { it.rol == Rol.SUPERVISOR }?.let { actual ->
                 val factory = remember(repository, actual) {
                     viewModelFactory { initializer { DashboardViewModel(repository, actual) } }
                 }
@@ -241,11 +241,10 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                     error = state.error,
                     onReintentar = vm::reintentar,
                     onEditarBorrador = { id ->
-                        if (actual.rol == Rol.SUPERVISOR) {
-                            if (servidor == null) nav.navigate("faena?aperturaId=${Uri.encode(id)}")
-                            else nav.navigate("historial/${Uri.encode(id)}")
-                        }
+                        if (servidor == null) nav.navigate("faena?aperturaId=${Uri.encode(id)}")
+                        else nav.navigate("historial/${Uri.encode(id)}")
                     },
+                    onEliminarBorrador = { repository.eliminarBorrador(it, actual) },
                     onVolver = { nav.popBackStack() }
                 )
             }

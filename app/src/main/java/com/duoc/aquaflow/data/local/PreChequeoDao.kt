@@ -30,6 +30,19 @@ interface PreChequeoDao {
     @Query("SELECT * FROM aperturas WHERE id = :id")
     suspend fun buscar(id: String): AperturaEntity?
 
+    @Transaction
+    suspend fun eliminarBorrador(id: String, supervisor: String) {
+        val fila = buscar(id) ?: return
+        check(fila.supervisorACargo == supervisor && fila.decisionJson == null &&
+            ReglasDecision.faltantes(fila.aFaena().resumen).isNotEmpty()) {
+            "La faena ya no está disponible como borrador."
+        }
+        eliminarApertura(id)
+    }
+
+    @Query("DELETE FROM aperturas WHERE id = :id")
+    suspend fun eliminarApertura(id: String)
+
     @Query("SELECT * FROM aperturas WHERE supervisorACargo = :supervisor ORDER BY actualizadoEn DESC, id DESC LIMIT 1")
     suspend fun ultimaApertura(supervisor: String): AperturaEntity?
 

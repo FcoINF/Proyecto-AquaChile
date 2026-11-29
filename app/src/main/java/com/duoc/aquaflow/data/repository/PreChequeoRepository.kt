@@ -88,6 +88,11 @@ class PreChequeoRepository(private val dao: PreChequeoDao) :
     override suspend fun recuperarFaenaPorId(id: String): FaenaGuardada? =
         dao.buscar(id)?.aFaena()
 
+    suspend fun eliminarBorrador(id: String, usuario: Usuario) {
+        require(usuario.rol == Rol.SUPERVISOR) { "Solo el supervisor puede eliminar sus borradores." }
+        dao.eliminarBorrador(id, usuario.nombre)
+    }
+
     override suspend fun guardarChecklist(id: String, checklist: ChecklistFaena) {
         require(id == checklist.idFaena) { "El checklist no corresponde a la faena." }
         check(dao.guardarChecklist(id, FaenaCodec.checklistATexto(checklist), System.currentTimeMillis()) == 1) {
