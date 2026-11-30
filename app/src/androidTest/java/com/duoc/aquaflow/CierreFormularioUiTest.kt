@@ -20,7 +20,7 @@ class CierreFormularioUiTest {
         compose.setContent { AquaFlowTheme { Column(Modifier.verticalScroll(rememberScrollState())) { CierreFaenaFormulario("f1") { enviado = it } } } }
         compose.onNodeWithText("Cerrar faena").performScrollTo().performClick()
         compose.onNodeWithText("Ingresa la duración", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Tiempo de inmersión (minutos)").performScrollTo().performTextInput("25")
+        compose.onNodeWithText("Tiempo total de inmersión (TTI, min)").performScrollTo().performTextInput("25")
         compose.onNodeWithText("Tiempo de fondo (minutos)").performScrollTo().performTextInput("20")
         compose.onNodeWithText("Profundidad máxima (m)").performScrollTo().performTextInput("18")
         compose.onNodeWithText("Velocidad máxima de descenso (m/min)").performScrollTo().performTextInput("25")

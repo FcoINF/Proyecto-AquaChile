@@ -181,9 +181,6 @@ class Expedientes {
         long hastaEn = Math.min(cierre.mediciones().cerradoEn(), ahora().toInstant().toEpochMilli());
         exigir(hastaEn > inicioEn,
                 "La fecha de cierre debe ser posterior al inicio.");
-        long maximoMinutos = 1 + (hastaEn - inicioEn - 1) / 60_000;
-        exigir(cierre.duracionMinutos() <= maximoMinutos,
-                "La duración no puede superar los " + maximoMinutos + " min disponibles desde el inicio registrado.");
         faenas.insertarCierre(id, cierre.mediciones());
         jdbc.sql("""
                 INSERT INTO bitacoras (faena, duracion, observaciones, responsable, salud_salida)

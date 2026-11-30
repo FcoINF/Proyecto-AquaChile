@@ -1,6 +1,5 @@
 package com.duoc.aquaflow.backend;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -62,11 +61,5 @@ public record ExpedienteDatos(
                          @NotBlank @Size(max = 1000) String observaciones,
                          @NotNull @AssertTrue Boolean revisionSalida,
                          @NotNull @Valid Salud saludSalida,
-                         @NotNull @Valid CierreHistorico mediciones) {
-        @JsonIgnore
-        @AssertTrue(message = "El tiempo de fondo no puede superar la duración de la inmersión.")
-        public boolean isTiempoDeFondoValido() {
-            return mediciones == null || duracionMinutos == null || mediciones.tiempoFondoMinutos() <= duracionMinutos;
-        }
-    }
+                         @NotNull @Valid CierreHistorico mediciones) {}
 }

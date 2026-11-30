@@ -21,6 +21,7 @@ import com.duoc.aquaflow.model.OrigenMedicion
 import com.duoc.aquaflow.ui.theme.SemaforoAmarillo
 import com.duoc.aquaflow.viewmodel.CierreFaenaViewModel
 import kotlinx.coroutines.delay
+import kotlin.math.ceil
 
 @Composable
 fun CierreFaenaFormulario(
@@ -35,13 +36,13 @@ fun CierreFaenaFormulario(
     val ui by vm.ui.collectAsState()
     var confirmar by remember { mutableStateOf<RegistroCierre?>(null) }
     var mostrarPendientes by rememberSaveable(id) { mutableStateOf(false) }
-    val maximoMinutos by produceState(
-        initialValue = iniciadoEn?.let { ReglasCierre.maximoDuracion(it, System.currentTimeMillis()) },
+    val minutosTranscurridos by produceState(
+        initialValue = iniciadoEn?.let { ReglasCierre.minutosTranscurridos(it, System.currentTimeMillis()) },
         key1 = iniciadoEn
     ) {
         if (iniciadoEn != null) {
             while (true) {
-                value = ReglasCierre.maximoDuracion(iniciadoEn, System.currentTimeMillis())
+                value = ReglasCierre.minutosTranscurridos(iniciadoEn, System.currentTimeMillis())
                 delay(1_000)
             }
         } else {
@@ -50,73 +51,71 @@ fun CierreFaenaFormulario(
     }
     val duracionValida = ui.duracionIngresada?.takeIf { it > 0 }
     val fondoValido = ui.fondoIngresado?.takeIf { it > 0 }
+    val maximoProfundidad = ReferenciaDescompresion.PROFUNDIDAD_MAXIMA_CON_AIRE_METROS
+    val ascensoNominal = MedicionesInmersion.LIMITE_ASCENSO
+    val maximoAscensoAmericana = 12
     val profundidadValida = ui.profundidadIngresada?.takeIf(ReglasCierre::medicionPositiva)
     val filaTabla = if (familiaTablas != null && profundidadValida != null) {
         ReferenciaDescompresion.fila(familiaTablas, profundidadValida)
     } else null
     val limiteTabla = filaTabla?.limiteMinutos
-    val referenciaFondo = when {
-        familiaTablas == null -> "Tabla de descompresión: familia sin configurar."
-        profundidadValida == null -> "Ingresa la profundidad para consultar el límite de fondo sin paradas."
-        filaTabla == null -> "La profundidad está fuera de las filas disponibles para esta consulta."
-        else -> {
-            val profundidadTabulada = java.text.NumberFormat.getNumberInstance().format(filaTabla.profundidadMetros)
-            val fuente = "Familia ${familiaTablas.titulo} · ${familiaTablas.tablaSinParadas} · fila $profundidadTabulada m"
-            val limite = limiteTabla?.let { "Límite sin paradas para inmersión simple con aire: $it min." }
-                ?: "La fila carece de un límite numérico en minutos."
-            "$fuente\n$limite"
-        }
-    }
-    val maximoFondo = listOfNotNull(duracionValida, maximoMinutos).minOrNull()
-    val errorTiempoFondo = ReglasCierre.errorTiempoFondo(ui.fondoIngresado, duracionValida)
-        ?: maximoMinutos?.takeIf { fondoValido != null && fondoValido > it }?.let {
-            "El tiempo de fondo no puede superar los $it min disponibles desde el inicio registrado."
-        }
-    val guiaDuracion = when (val maximo = maximoMinutos) {
-        null -> "Desde que el buzo deja la superficie hasta que vuelve a ella. Incluye el ascenso y las paradas realizadas."
-        0 -> "La fecha y hora actuales deben ser posteriores al inicio registrado."
-        else -> "Hasta $maximo min desde el inicio registrado. Incluye el ascenso y las paradas realizadas."
-    }
+    val transcurridos = minutosTranscurridos
+    val fondoSuperaTti = fondoValido != null && duracionValida != null && fondoValido > duracionValida
+    val excedeLimiteFondo = limiteTabla != null && fondoValido != null && fondoValido > limiteTabla
+    val ttiEstimadoSegundos = if (filaTabla != null && profundidadValida != null && fondoValido != null && !excedeLimiteFondo) {
+        val segundosAscenso = ceil(profundidadValida * 60 / ascensoNominal).toInt()
+        fondoValido * 60L + segundosAscenso
+    } else null
 
     MedicionDecimal(
         "Profundidad máxima (m)", ui.profundidad, ui.profundidadIngresada, vm::profundidad,
         mostrarPendientes, ocupado,
-        referencia = "Tope general con aire: ${ReferenciaDescompresion.PROFUNDIDAD_MAXIMA_CON_AIRE_METROS} m. " +
-            "El límite aplicable depende del equipo y la autorización."
+        aviso = "La profundidad supera el tope de $maximoProfundidad m para buceo con aire."
+            .takeIf { profundidadValida != null && profundidadValida > maximoProfundidad }
     )
     CampoNumericoCierre(
         "Tiempo de fondo (minutos)", ui.fondo, vm::fondo,
-        guia = maximoFondo?.let { "Incluye el descenso. Máximo para este registro: $it min." }
-            ?: "Desde que el buzo deja la superficie hasta que abandona el fondo. Incluye el descenso.",
-        error = errorTiempoFondo,
-        mostrarPendientes = mostrarPendientes, ocupado = ocupado, referencia = referenciaFondo
+        error = ReglasCierre.errorTiempoFondo(ui.fondoIngresado),
+        mostrarPendientes = mostrarPendientes, ocupado = ocupado
     )
-    if (familiaTablas != null && limiteTabla != null) {
-        ComparacionTiempoFondo(id, familiaTablas, limiteTabla, fondoValido.takeIf { errorTiempoFondo == null })
+    if (fondoSuperaTti) {
+        AvisoMedicion("El tiempo de fondo supera el TTI ingresado.")
+    } else if (fondoValido != null && transcurridos != null && fondoValido > transcurridos) {
+        AvisoMedicion("El tiempo de fondo supera los $transcurridos min desde el inicio registrado.")
+    }
+    if (excedeLimiteFondo) {
+        AvisoMedicion("El tiempo de fondo supera los $limiteTabla min sin paradas para una inmersión simple.")
     }
     CampoNumericoCierre(
-        "Tiempo de inmersión (minutos)", ui.minutos, vm::minutos,
-        guia = guiaDuracion,
-        error = ReglasCierre.errorDuracion(ui.duracionIngresada, maximoMinutos),
-        mostrarPendientes = mostrarPendientes, ocupado = ocupado,
-        referencia = "La tabla no fija un máximo único. El tiempo total depende del perfil de ascenso y las paradas."
+        "Tiempo total de inmersión (TTI, min)", ui.minutos, vm::minutos,
+        error = ReglasCierre.errorDuracion(ui.duracionIngresada),
+        mostrarPendientes = mostrarPendientes, ocupado = ocupado
     )
+    if (duracionValida != null) {
+        if (transcurridos != null && duracionValida > transcurridos) {
+            AvisoMedicion("El TTI supera los $transcurridos min desde el inicio registrado.")
+        }
+        if (!fondoSuperaTti && ttiEstimadoSegundos != null && duracionValida * 60L + 60 < ttiEstimadoSegundos) {
+            AvisoMedicion("El TTI es más corto que la estimación para un ascenso directo desde la profundidad máxima.")
+        }
+    }
     MedicionDecimal(
         "Velocidad máxima de descenso (m/min)", ui.descenso, ui.descensoIngresado, vm::descenso,
         mostrarPendientes, ocupado,
-        referencia = "Límite de referencia con aire: ${MedicionesInmersion.LIMITE_DESCENSO} m/min.",
-        limiteRevision = MedicionesInmersion.LIMITE_DESCENSO
+        aviso = "El descenso supera la referencia de ${MedicionesInmersion.LIMITE_DESCENSO} m/min."
+            .takeIf { ui.descensoIngresado?.let { it > MedicionesInmersion.LIMITE_DESCENSO } == true }
     )
     MedicionDecimal(
         "Velocidad máxima de ascenso (m/min)", ui.ascenso, ui.ascensoIngresado, vm::ascenso,
         mostrarPendientes, ocupado,
-        referencia = if (familiaTablas == FamiliaTablas.AMERICANA) {
-            "Tabla Americana: ${MedicionesInmersion.LIMITE_ASCENSO} m/min nominales. " +
-                "Admite de 6 a 12 m/min en los tramos indicados."
-        } else {
-            "Referencia de ascenso con aire: ${MedicionesInmersion.LIMITE_ASCENSO} m/min."
-        },
-        limiteRevision = MedicionesInmersion.LIMITE_ASCENSO
+        aviso = ui.ascensoIngresado?.let {
+            when {
+                familiaTablas == FamiliaTablas.AMERICANA && it > maximoAscensoAmericana ->
+                    "El ascenso supera la referencia de $maximoAscensoAmericana m/min."
+                it > ascensoNominal -> "El ascenso supera la referencia nominal de $ascensoNominal m/min."
+                else -> null
+            }
+        }
     )
     Text("Origen de las mediciones", style = MaterialTheme.typography.titleSmall)
     if (mostrarPendientes && ui.origen == null) {
@@ -159,8 +158,7 @@ fun CierreFaenaFormulario(
     if (ui.error != null) Text("Revisa los campos indicados para cerrar la faena.", color = MaterialTheme.colorScheme.error)
     bloqueo?.let { Text(it, modifier = Modifier.testTag("alerta-bloqueo-cierre"), color = MaterialTheme.colorScheme.error) }
     Button(enabled = !ocupado && bloqueo == null, onClick = {
-        val maximo = iniciadoEn?.let { ReglasCierre.maximoDuracion(it, System.currentTimeMillis()) }
-        val cierre = vm.validar(maximo)
+        val cierre = vm.validar()
         if (cierre == null) mostrarPendientes = true
         confirmar = cierre
     }, modifier = Modifier.fillMaxWidth()) {
@@ -182,62 +180,35 @@ fun CierreFaenaFormulario(
 }
 
 @Composable
-private fun ComparacionTiempoFondo(
-    id: String,
-    familia: FamiliaTablas,
-    limite: Int,
-    tiempoFondo: Int?
-) {
-    var mostrar by rememberSaveable(id, familia) { mutableStateOf(false) }
-    TextButton(onClick = { mostrar = !mostrar }) {
-        Text(if (mostrar) "Ocultar comparación" else "Comparar como inmersión simple con aire")
-    }
-    if (mostrar) {
-        Text(
-            "Para una inmersión sucesiva, usa el antecedente de nitrógeno residual correspondiente.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        if (tiempoFondo != null) {
-            when {
-                tiempoFondo > limite -> AvisoMedicion(
-                    "El tiempo de fondo ingresado supera en ${tiempoFondo - limite} min el límite de referencia. Revisa la bitácora."
-                )
-                tiempoFondo == limite -> Text(
-                    "El tiempo de fondo ingresado coincide con el límite de referencia.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                else -> Text(
-                    "El tiempo de fondo ingresado está por debajo del límite de referencia.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun CampoNumericoCierre(
     etiqueta: String,
     valor: String,
     actualizar: (String) -> Unit,
-    guia: String?,
+    guia: String? = null,
     error: String?,
     mostrarPendientes: Boolean,
     ocupado: Boolean,
     teclado: KeyboardType = KeyboardType.Number,
-    referencia: String? = null
+    maxCaracteres: Int = if (teclado == KeyboardType.Decimal) 12 else 10
 ) {
-    val errorVisible = error?.takeIf { valor.isNotBlank() || mostrarPendientes }
+    var entradaRechazada by remember(valor) { mutableStateOf<String?>(null) }
+    val errorVisible = entradaRechazada ?: error?.takeIf { valor.isNotBlank() || mostrarPendientes }
     OutlinedTextField(
         value = valor,
-        onValueChange = actualizar,
-        label = { Text(etiqueta) },
-        supportingText = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                (errorVisible ?: guia)?.let { Text(it) }
-                referencia?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        onValueChange = { nuevo ->
+            val decimal = teclado == KeyboardType.Decimal
+            val formato = if (decimal) FormatoDecimalCierre else FormatoEnteroCierre
+            entradaRechazada = when {
+                nuevo.isEmpty() -> null
+                !formato.matches(nuevo) -> if (decimal) "Ingresa un número decimal." else "Ingresa un número entero."
+                nuevo.length > maxCaracteres -> "El número ingresado es demasiado largo."
+                else -> null
             }
+            if (entradaRechazada == null) actualizar(nuevo)
+            else if (valor.isNotEmpty()) entradaRechazada = "$entradaRechazada Se conserva el valor anterior."
         },
+        label = { Text(etiqueta) },
+        supportingText = (errorVisible ?: guia)?.let { mensaje -> { Text(mensaje) } },
         enabled = !ocupado,
         isError = errorVisible != null,
         singleLine = true,
@@ -245,6 +216,9 @@ private fun CampoNumericoCierre(
         modifier = Modifier.fillMaxWidth()
     )
 }
+
+private val FormatoEnteroCierre = Regex("[0-9]+")
+private val FormatoDecimalCierre = Regex("(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)")
 
 @Composable
 private fun MedicionDecimal(
@@ -254,19 +228,15 @@ private fun MedicionDecimal(
     actualizar: (String) -> Unit,
     mostrarPendientes: Boolean,
     ocupado: Boolean,
-    limiteRevision: Int? = null,
-    referencia: String? = null
+    aviso: String? = null
 ) {
     val valido = ReglasCierre.medicionPositiva(numero)
     CampoNumericoCierre(
-        etiqueta, valor, actualizar, guia = null,
+        etiqueta, valor, actualizar,
         error = "Ingresa un número mayor que cero.".takeUnless { valido },
-        mostrarPendientes = mostrarPendientes, ocupado = ocupado, teclado = KeyboardType.Decimal,
-        referencia = referencia
+        mostrarPendientes = mostrarPendientes, ocupado = ocupado, teclado = KeyboardType.Decimal
     )
-    if (numero != null && valido && limiteRevision != null && numero > limiteRevision) {
-        AvisoMedicion("AquaFlow registrará para revisión la velocidad ingresada por superar $limiteRevision m/min.")
-    }
+    if (valido && aviso != null) AvisoMedicion(aviso)
 }
 
 @Composable
@@ -283,7 +253,7 @@ private fun CampoSaludCierre(
     CampoNumericoCierre(
         etiqueta, valor, actualizar, guia = "Rango de registro: $rangoAdmitido.",
         error = "Ingresa un valor entre $rangoAdmitido.".takeIf { valor.toIntOrNull()?.let { it in rango } != true },
-        mostrarPendientes = mostrarPendientes, ocupado = ocupado
+        mostrarPendientes = mostrarPendientes, ocupado = ocupado, maxCaracteres = 3
     )
 }
 

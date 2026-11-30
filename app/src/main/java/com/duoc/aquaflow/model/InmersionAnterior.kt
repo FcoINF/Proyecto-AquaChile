@@ -1,8 +1,8 @@
 package com.duoc.aquaflow.model
 
-enum class FamiliaTablas(val titulo: String, val pagina: Int, val tablaSinParadas: String) {
-    AMERICANA("Americana", 2, "Tabla I"),
-    ESPANOLA("Española", 39, "Tabla III")
+enum class FamiliaTablas(val titulo: String, val pagina: Int) {
+    AMERICANA("Americana", 2),
+    ESPANOLA("Española", 39)
 }
 
 data class InmersionAnterior(

@@ -95,13 +95,11 @@ interface PreChequeoDao {
             "Solo el supervisor propietario puede cerrar una faena en ejecución, una vez."
         }
         val ahora = System.currentTimeMillis()
-        val inicio = checkNotNull(faena.inicio)
-        val maximoMinutos = com.duoc.aquaflow.domain.ReglasCierre.maximoDuracion(inicio.iniciadoEn, ahora)
         val error = com.duoc.aquaflow.domain.ReglasCierre.bloqueoCritico(faena.resumen)
             ?: com.duoc.aquaflow.domain.ReglasCierre.errorCampos(
-                cierre.duracionMinutos, cierre.observaciones, cierre.revisionSalida, maximoMinutos
+                cierre.duracionMinutos, cierre.observaciones, cierre.revisionSalida
             )
-            ?: com.duoc.aquaflow.domain.ReglasCierre.errorMediciones(cierre.mediciones, cierre.duracionMinutos)
+            ?: com.duoc.aquaflow.domain.ReglasCierre.errorMediciones(cierre.mediciones)
         require(error == null) { error.orEmpty() }
         require(com.duoc.aquaflow.domain.ReglasSecciones.encuesta(cierre.saludSalida) == com.duoc.aquaflow.model.EstadoSeccion.COMPLETA) {
             "Completa la encuesta de salud de salida."

@@ -71,7 +71,7 @@ class CierreFaenaViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["origen"] = estado.origen?.name
     }
 
-    fun validar(maximoMinutos: Int? = null): RegistroCierre? {
+    fun validar(): RegistroCierre? {
         val estado = _ui.value
         val minutos = estado.duracionIngresada
         val sis = estado.sistolica.toIntOrNull()
@@ -84,8 +84,8 @@ class CierreFaenaViewModel(private val saved: SavedStateHandle) : ViewModel() {
         val origen = estado.origen
         val mediciones = if (fondo != null && profundidad != null && descenso != null && ascenso != null && origen != null)
             MedicionesInmersion(fondo, profundidad, descenso, ascenso, origen) else null
-        val error = ReglasCierre.errorCampos(minutos, estado.observaciones, estado.revisionSalida, maximoMinutos)
-            ?: ReglasCierre.errorMediciones(mediciones, requireNotNull(minutos))
+        val error = ReglasCierre.errorCampos(minutos, estado.observaciones, estado.revisionSalida)
+            ?: ReglasCierre.errorMediciones(mediciones)
             ?: if (sis == null || dia == null || sat == null) "Completa la encuesta de salud de salida."
             else if (!Reglas.enRango(sis, dia, sat)) "Valores de salud de salida fuera de rango." else null
         _ui.value = estado.copy(error = error)

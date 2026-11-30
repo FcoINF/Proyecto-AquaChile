@@ -3,23 +3,19 @@ package com.duoc.aquaflow.domain
 import com.duoc.aquaflow.model.*
 
 object ReglasCierre {
-    fun maximoDuracion(inicioEn: Long, cierreEn: Long): Int {
-        if (inicioEn <= 0 || cierreEn <= inicioEn) return 0
+    fun minutosTranscurridos(inicioEn: Long, cierreEn: Long): Int? {
+        if (inicioEn <= 0 || cierreEn <= inicioEn) return null
         val minutos = 1 + (cierreEn - inicioEn - 1) / 60_000
         return minutos.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
-    fun errorDuracion(duracion: Int?, maximoMinutos: Int? = null): String? = when {
+    fun errorDuracion(duracion: Int?): String? = when {
         duracion == null || duracion <= 0 -> "Ingresa la duración de la inmersión en minutos enteros mayores que cero."
-        maximoMinutos == 0 -> "Verifica la hora del dispositivo y el inicio registrado de la inmersión."
-        maximoMinutos != null && duracion > maximoMinutos ->
-            "La duración no puede superar los $maximoMinutos min disponibles desde el inicio registrado."
         else -> null
     }
 
-    fun errorTiempoFondo(fondo: Int?, duracion: Int?): String? = when {
+    fun errorTiempoFondo(fondo: Int?): String? = when {
         fondo == null || fondo <= 0 -> "Ingresa el tiempo de fondo en minutos enteros mayores que cero."
-        duracion != null && fondo > duracion -> "El tiempo de fondo no puede superar la duración total."
         else -> null
     }
 
@@ -28,19 +24,18 @@ object ReglasCierre {
     fun errorCampos(
         duracion: Int?,
         observaciones: String,
-        revisionSalida: Boolean,
-        maximoMinutos: Int? = null
+        revisionSalida: Boolean
     ): String? =
-        errorDuracion(duracion, maximoMinutos) ?: when {
+        errorDuracion(duracion) ?: when {
             observaciones.isBlank() -> "Registra las observaciones de salida. Indica si no hubo novedades."
             observaciones.length > 1000 -> "Las observaciones admiten hasta 1000 caracteres."
             !revisionSalida -> "Confirma que se realizó la revisión de salida."
             else -> null
         }
 
-    fun errorMediciones(mediciones: MedicionesInmersion?, duracion: Int): String? {
+    fun errorMediciones(mediciones: MedicionesInmersion?): String? {
         if (mediciones == null) return "Completa las mediciones de la inmersión y selecciona su origen."
-        return errorTiempoFondo(mediciones.tiempoFondoMinutos, duracion)
+        return errorTiempoFondo(mediciones.tiempoFondoMinutos)
             ?: "Ingresa valores positivos para la profundidad y las velocidades.".takeIf {
                 !medicionPositiva(mediciones.profundidadMaximaMetros) ||
                     !medicionPositiva(mediciones.descensoMaximo) || !medicionPositiva(mediciones.ascensoMaximo)
