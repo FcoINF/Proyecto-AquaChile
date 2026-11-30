@@ -37,17 +37,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import androidx.datastore.preferences.SharedPreferencesMigration
-import androidx.datastore.preferences.preferencesDataStore
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,12 +67,24 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.datastore.preferences.SharedPreferencesMigration
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import com.duoc.aquaflow.BuildConfig
 import com.duoc.aquaflow.R
 import com.duoc.aquaflow.model.Rol
+import com.duoc.aquaflow.ui.theme.AquaAzul
+import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
+import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.viewmodel.IngresoUiState
 import com.duoc.aquaflow.viewmodel.SesionViewModel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private const val PREFS_LOGIN = "aquaflow_login"
 private val PREF_RECORDAR = booleanPreferencesKey("recordar")
@@ -90,14 +94,14 @@ private val Context.preferenciasIngreso by preferencesDataStore(
     produceMigrations = { listOf(SharedPreferencesMigration(it, PREFS_LOGIN, setOf("recordar", "usuario"))) }
 )
 
-private val FondoLogin = Color(0xFFF8F9FF)
-private val AzulAccion = Color(0xFF0755B8)
+private val FondoLogin = AquaGrisSuave
+private val AzulAccion = AquaAzulAccion
 private val AzulTile = Color(0xFF90BDF9)
 private val AzulTileSuave = Color(0xFFE5EEFF)
 private val TextoPrincipal = Color(0xFF0A0F17)
 private val TextoSecundario = Color(0xFF6B7280)
 private val TextoEtiqueta = Color(0xFF334155)
-private val IconoGris = Color(0xFF64748B)
+private val IconoGris = AquaTextoSecundario
 private val BordeCampo = Color(0xFFE2E8F0)
 private val FondoCampo = Color(0xFFF8FAFC)
 private val BordeTarjeta = Color(0xFFEEF2F7)
@@ -276,7 +280,7 @@ private fun MarcaAquaChile(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF192838)),
+            .background(AquaAzul),
         contentAlignment = Alignment.Center
     ) {
         Image(

@@ -183,15 +183,15 @@ fun EvidenciasGaleria(
                 val tipo = if (ruta == referencia) "Captura" else "Referencia"
                 VisorEvidencia("$tipo · $nombre", ruta, onCerrar = { ampliada = null })
             }
-            if (comparar && imagenReferencia != null) {
+            if (comparar && imagenReferencia != null && ampliada == null) {
                 val imagen = patron
                 AlertDialog(
                     onDismissRequest = { comparar = false },
                     title = { Text(nombre) },
                     text = {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            FotoComparacion("Captura", bitmap, Modifier.weight(1f))
-                            FotoComparacion("Referencia", imagen, Modifier.weight(1f))
+                            FotoComparacion("Captura", bitmap, Modifier.weight(1f)) { ampliada = referencia }
+                            FotoComparacion("Referencia", imagen, Modifier.weight(1f)) { ampliada = imagenReferencia }
                         }
                     },
                     confirmButton = {
@@ -236,10 +236,18 @@ private fun similitudVisual(foto: Bitmap, referencia: Bitmap): Int {
 }
 
 @Composable
-private fun FotoComparacion(etiqueta: String, foto: android.graphics.Bitmap?, modifier: Modifier) {
+private fun FotoComparacion(
+    etiqueta: String,
+    foto: Bitmap?,
+    modifier: Modifier,
+    onAmpliar: () -> Unit
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(etiqueta, style = MaterialTheme.typography.labelMedium)
         if (foto == null) Text("Imagen no disponible")
-        else Image(foto.asImageBitmap(), etiqueta, Modifier.fillMaxWidth().height(160.dp), contentScale = ContentScale.Fit)
+        else {
+            Image(foto.asImageBitmap(), etiqueta, Modifier.fillMaxWidth().height(160.dp), contentScale = ContentScale.Fit)
+            TextButton(onClick = onAmpliar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ampliar $etiqueta") }
+        }
     }
 }

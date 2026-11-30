@@ -77,7 +77,7 @@ class FaenaPersistenciaTest {
 
     @Test fun laDecisionDefineElEstadoYNoSePuedeSobrescribir() = runTest {
         guardarTodo()
-        repo.guardarDecision("f1", RegistroDecision(Decision.AUTORIZADA, "", "jefe"))
+        repo.guardarDecision("f1", RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "jefe"))
         assertEquals(true, runCatching { repo.guardarDecision("f1", RegistroDecision(Decision.RECHAZADA, "otro", "jefe")) }.isFailure)
         val faena = repo.observarFaena("f1", jefe).first()!!
         assertEquals(EstadoFaena.AUTORIZADA, faena.estado)

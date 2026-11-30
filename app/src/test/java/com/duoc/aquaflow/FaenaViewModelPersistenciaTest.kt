@@ -144,12 +144,12 @@ class FaenaViewModelPersistenciaTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         advanceUntilIdle()
         assertNotNull(vm.state.value.faena)
-        vm.decidir(RegistroDecision(Decision.AUTORIZADA, "", "jefe"))
+        vm.decidir(RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "jefe"))
         advanceUntilIdle()
         assertEquals(listOf("decision:f1"), registro.llamadas)
         assertNull(vm.state.value.errorDecision)
         registro.fallar = true
-        vm.decidir(RegistroDecision(Decision.AUTORIZADA, "", "jefe"))
+        vm.decidir(RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "jefe"))
         advanceUntilIdle()
         assertNotNull(vm.state.value.errorDecision)
     }

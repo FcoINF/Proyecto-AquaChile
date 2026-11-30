@@ -26,8 +26,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.duoc.aquaflow.domain.ReglasDecision
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.EmptyState
 import com.duoc.aquaflow.ui.theme.AquaAzul
 import kotlinx.coroutines.CancellationException
@@ -94,9 +93,9 @@ fun BorradoresScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(avisos) },
         topBar = {
-            TopAppBar(
-                title = { Text("Borradores por completar") },
-                navigationIcon = { TextButton(onClick = onVolver) { Text("Volver") } }
+            BarraFaena(
+                titulo = "Borradores por completar",
+                onVolver = onVolver
             )
         }
     ) { padding ->

@@ -1,5 +1,7 @@
 package com.duoc.aquaflow.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.filled.WbCloudy
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.pm.PackageManager
@@ -25,9 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.duoc.aquaflow.viewmodel.PronosticoUbicacionViewModel
@@ -53,7 +53,7 @@ fun BarraPronosticoUbicacion(vm: PronosticoUbicacionViewModel) {
             listOfNotNull(
                 datos.current?.temperatura?.let { "${numero(it)} °C" },
                 datos.current?.viento?.let { "Viento ${numero(it)} kn" },
-                datos.daily?.lluvia?.firstOrNull()?.let { "Lluvia $it%" }
+                datos.daily?.lluvia?.firstOrNull()?.let { "Lluvia $it %" }
             ).joinToString(" · ").ifBlank { "Pronóstico actualizado" }
         }
         ui.mensaje != null -> ui.mensaje!!
@@ -63,26 +63,31 @@ fun BarraPronosticoUbicacion(vm: PronosticoUbicacionViewModel) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF1D2C38)
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Icon(
+                Icons.Default.WbCloudy,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
             Text(
                 text = textoLinea,
                 modifier = Modifier.weight(1f),
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                style = MaterialTheme.typography.labelMedium
             )
             if (ui.cargando) {
                 CircularProgressIndicator(
                     modifier = Modifier.padding(end = 8.dp).size(18.dp),
                     strokeWidth = 2.dp,
-                    color = Color(0xFF9CC7FF)
+                    color = MaterialTheme.colorScheme.primary
                 )
             } else {
                 IconButton(
@@ -93,12 +98,12 @@ fun BarraPronosticoUbicacion(vm: PronosticoUbicacionViewModel) {
                             pedirPermiso.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
                         }
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = if (ui.datos != null) "Actualizar pronóstico" else "Ver pronóstico de mi ubicación",
-                        tint = Color(0xFF9CC7FF),
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                 }

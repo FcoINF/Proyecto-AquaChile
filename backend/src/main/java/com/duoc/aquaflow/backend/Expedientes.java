@@ -134,6 +134,9 @@ class Expedientes {
                         "Justifica la revisión de las observaciones: " + String.join(" ", evaluacion.observaciones()));
             }
         }
+        if (motivo == null || motivo.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica el motivo de la decisión.");
+        }
         var decision = new Decision(solicitud.resultado(), motivo, jefe, ahora());
         jdbc.sql("UPDATE expedientes SET decision = :decision, version = version + 1 WHERE id = :id")
                 .param("id", id).param("decision", codificar(decision)).update();

@@ -43,7 +43,7 @@ class EstadosSeccionesRoomTest {
             repo.guardarTareas("f1", tareasCompletas())
             repo.guardarEncuesta("f1", e)
             assertNotNull(ReglasDecision.resultado(repo.recuperarFaena("Luis")!!.resumen))
-            repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "", "ignorado"), Usuario("jefe", "1234", Rol.JEFE))
+            repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "ignorado"), Usuario("jefe", "1234", Rol.JEFE))
             assertEquals("jefe", repo.recuperarFaena("Luis")!!.decision!!.decididoPor)
         } finally { db.close(); context.deleteDatabase(nombre) }
     }

@@ -22,7 +22,7 @@ class CierreFaenaTest {
         repo.guardarAst("f1", FormularioAst("Limpieza", false, List(PREGUNTAS_AST.size) { true }, listOf(PasoAst("Tarea", "Peligro", "Control")), ResultadoAst.CUMPLE))
         repo.guardarTareas("f1", tareasCompletas())
         assertTrue(runCatching { repo.cerrar("f1", cierre, supervisor) }.isFailure)
-        repo.guardarDecision("f1", RegistroDecision(Decision.AUTORIZADA, "", "jefe"))
+        repo.guardarDecision("f1", RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "jefe"))
         assertTrue(runCatching { repo.cerrar("f1", cierre, supervisor.copy(nombre = "otro")) }.isFailure)
         assertTrue(runCatching { repo.cerrar("f1", cierre.copy(revisionSalida = false), supervisor) }.isFailure)
         repo.iniciar("f1", supervisor)

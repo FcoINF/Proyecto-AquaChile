@@ -7,10 +7,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -26,18 +26,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.aquaflow.data.local.EvidenciasFotos
+import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.ChecklistFaena
 import com.duoc.aquaflow.model.EstadoEquipo
 import com.duoc.aquaflow.model.ItemEquipamiento
 import com.duoc.aquaflow.model.MetadatosFoto
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.EvidenciasGaleria
 import com.duoc.aquaflow.ui.components.Guardando
 import com.duoc.aquaflow.ui.components.ItemChecklist
 import com.duoc.aquaflow.ui.components.SeccionFotos
 import com.duoc.aquaflow.ui.components.VisorEvidencia
+import com.duoc.aquaflow.ui.theme.AquaAzulAccion
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
+import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
+import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.viewmodel.ChecklistViewModel
-import com.duoc.aquaflow.domain.ReglasSecciones
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,7 +57,7 @@ fun ChecklistScreen(
     onGuardar: (ChecklistFaena) -> Unit,
     onGuardarBorrador: (ChecklistFaena) -> Unit,
     onVolver: () -> Unit,
-    centroCultivo: String = "Centro sin asignar - Jaula 24",
+    centroCultivo: String = "Centro sin asignar",
     supervisor: String = "",
     onBloqueo: ((String) -> Unit)? = null,
     mensaje: String? = null,
@@ -159,7 +165,7 @@ fun ChecklistScreenContent(
     onGuardarClick: () -> Unit,
     onGuardarBorradorClick: () -> Unit,
     onVolver: () -> Unit,
-    centroCultivo: String = "Centro sin asignar - Jaula 24",
+    centroCultivo: String = "Centro sin asignar",
     metadatos: Map<String, MetadatosFoto> = emptyMap(),
     onElegirReferencia: ((String) -> Unit)? = null,
     onComparar: ((String, Boolean) -> Unit)? = null,
@@ -169,35 +175,24 @@ fun ChecklistScreenContent(
     onBloqueo: ((String) -> Unit)? = null,
     mensaje: String? = null
 ) {
+    val lista = rememberLazyListState()
+    val alcance = rememberCoroutineScope()
+    val primerPendiente = items.indexOfFirst { equipo ->
+        (equipo.estado == EstadoEquipo.PENDIENTE || equipo.estado == EstadoEquipo.NO_CUMPLE) || fotosPorEquipo[equipo.id].isNullOrBlank()
+    }
     val checklistCompletable = ReglasSecciones.checklistHabilitaContinuidad(
         ChecklistFaena("validacion-ui", items, fotos, fotosPorEquipo = fotosPorEquipo)
     )
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text("Apertura de Faena", style = MaterialTheme.typography.titleMedium)
-                        Text(centroCultivo.ifBlank { "Centro sin asignar - Jaula 24" }, style = MaterialTheme.typography.labelSmall)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onVolver, enabled = !ocupado) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
-                            tint = Color.White
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF182B3A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+            BarraFaena(
+                titulo = "Checklist de equipos",
+                onVolver = onVolver,
+                subtitulo = centroCultivo.ifBlank { "Centro sin asignar" },
+                habilitada = !ocupado
             )
         },
-        containerColor = Color(0xFFF3F6F9)
+        containerColor = AquaGrisSuave
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -207,6 +202,7 @@ fun ChecklistScreenContent(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             LazyColumn(
+                state = lista,
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 8.dp)
@@ -214,8 +210,8 @@ fun ChecklistScreenContent(
                 item { ProgresoChecklist() }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(color = Color(0xFFE6F0FF), shape = RoundedCornerShape(9.dp)) {
-                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.padding(7.dp).size(18.dp), tint = Color(0xFF0755B8))
+                        Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(9.dp)) {
+                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.padding(7.dp).size(18.dp), tint = AquaAzulAccion)
                         }
                         Text(
                             "EQUIPOS CRÍTICOS DE BUCEO",
@@ -223,7 +219,7 @@ fun ChecklistScreenContent(
                         )
                     }
                 }
-                items(items) { item ->
+                items(items, key = { it.id }) { item ->
                     val capturada = !fotosPorEquipo[item.id].isNullOrBlank()
                     Column {
                         ItemChecklist(
@@ -232,6 +228,19 @@ fun ChecklistScreenContent(
                             onEstadoCambiado = { nuevoEstado -> onEstadoCambiado(item.id, nuevoEstado) },
                             onTomarFoto = { onTomarFotoClick(item.id) }
                         )
+                        val pendiente = when (item.estado) {
+                            EstadoEquipo.PENDIENTE -> "Confirma el estado de este equipo."
+                            EstadoEquipo.NO_CUMPLE -> "Este equipo bloquea la continuidad."
+                            else -> if (!capturada) "Agrega la foto de este equipo." else null
+                        }
+                        pendiente?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (item.estado == EstadoEquipo.NO_CUMPLE) AquaRojoEstado else AquaTextoSecundario,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                         if (!capturada && onElegirReferenciaEquipo != null) {
                             val patron = referenciasPorEquipo[item.id]
                             Row {
@@ -293,6 +302,11 @@ fun ChecklistScreenContent(
             }
 
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!checklistCompletable && primerPendiente >= 0) {
+                    TextButton(enabled = !ocupado, onClick = {
+                        alcance.launch { lista.animateScrollToItem(primerPendiente + 2) }
+                    }) { Text("Ir al primer equipo pendiente") }
+                }
                 Button(
                     enabled = !ocupado && checklistCompletable,
                     onClick = onGuardarClick,
@@ -300,7 +314,7 @@ fun ChecklistScreenContent(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0755B8))
+                    colors = ButtonDefaults.buttonColors(containerColor = AquaAzulAccion)
                 ) {
                     Text(
                         text = "Continuar a Salud",
@@ -317,8 +331,8 @@ fun ChecklistScreenContent(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF0755B8)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0755B8))
+                    border = BorderStroke(1.dp, AquaAzulAccion),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AquaAzulAccion)
                 ) {
                     Text("Guardar Borrador")
                 }
@@ -337,16 +351,16 @@ private fun ProgresoChecklist() {
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Surface(color = Color(0xFF0755B8), shape = CircleShape) {
+                Surface(color = AquaAzulAccion, shape = CircleShape) {
                     Text("2", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
                 Text("FLUJO OPERATIVO DE FAENA", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                 Text("Paso 2 de 5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF0755B8), trackColor = Color(0xFFE5EAF0))
+            LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth(), color = AquaAzulAccion, trackColor = Color(0xFFE5EAF0))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("2. INSPECCIÓN DE EQUIPOS", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
-                Text("Sig: Encuesta Salud", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8A9BB3))
+                Text("Sig: Encuesta Salud", style = MaterialTheme.typography.labelSmall, color = AquaTextoSecundario)
             }
         }
     }

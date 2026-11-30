@@ -38,7 +38,7 @@ class CicloFaenaRoomTest {
             repo.guardarTareas("f1", tareasCompletas())
             assertEquals(com.duoc.aquaflow.domain.GrupoFaena.ABIERTAS,
                 com.duoc.aquaflow.domain.ReglasPanel.grupo(repo.observarFaenas(jefe).first().single()))
-            repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "", "ignorado"), jefe)
+            repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "ignorado"), jefe)
             val inicios = listOf(async { runCatching { repo.iniciar("f1", supervisor) }.isSuccess },
                 async { runCatching { repo.iniciar("f1", supervisor) }.isSuccess }).awaitAll()
             assertEquals(1, inicios.count { it })

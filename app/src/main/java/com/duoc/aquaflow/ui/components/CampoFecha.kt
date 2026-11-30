@@ -223,7 +223,7 @@ private fun FlechaMes(anterior: Boolean, habilitada: Boolean, onClick: () -> Uni
     Surface(
         onClick = onClick,
         enabled = habilitada,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(48.dp),
         shape = CircleShape,
         color = colores.surfaceVariant,
         border = BorderStroke(1.dp, colores.outlineVariant)
@@ -275,7 +275,7 @@ private fun DiasDelMes(
                     val indice = semana * 7 + columna - inicio
                     val diaInfo = dias.getOrNull(indice)
                     val seleccionado = diaInfo != null && diaInfo.texto == fechaMarcada
-                    val celda = Modifier.weight(1f).heightIn(min = 42.dp)
+                    val celda = Modifier.weight(1f).heightIn(min = 48.dp)
                     Box(
                         modifier = if (diaInfo == null) celda else celda.padding(1.dp).clip(formaDia)
                             .selectable(

@@ -1,5 +1,9 @@
 package com.duoc.aquaflow.ui.screens
 
+import com.duoc.aquaflow.ui.components.ListadoTareas
+import com.duoc.aquaflow.ui.components.BarraFaena
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,37 +11,47 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.duoc.aquaflow.domain.ReglasSecciones
-import com.duoc.aquaflow.model.EstadoSeccion
-import com.duoc.aquaflow.domain.ReglasDecision
 import com.duoc.aquaflow.domain.Reglas
+import com.duoc.aquaflow.domain.ReglasDecision
+import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.Decision
 import com.duoc.aquaflow.model.EstadoEquipo
+import com.duoc.aquaflow.model.EstadoSeccion
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.model.RegistroDecision
+import com.duoc.aquaflow.model.ResultadoFaena
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.fotosAsociadasPorEquipo
+import com.duoc.aquaflow.ui.components.AlertasMeteorologicas
 import com.duoc.aquaflow.ui.components.AquaSectionCard
-import com.duoc.aquaflow.ui.components.ListadoTareas
-import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.components.DatosMediciones
+import com.duoc.aquaflow.ui.components.ListadoTareas
+import com.duoc.aquaflow.ui.components.DatosMeteorologiaMaritima
+import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.components.SemaforoFaena
 import com.duoc.aquaflow.ui.components.SemaforoSalud
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
@@ -66,59 +80,84 @@ fun ResumenFaenaScreen(
 ) {
     val ui by vm.ui.collectAsState()
     val resultado = ReglasDecision.resultado(resumen)
-    val faltantes = ReglasDecision.faltantes(resumen)
+    val faltantes = ReglasDecision.faltantes(resumen, exigirRiesgos = decision == null)
     val apertura = resumen.apertura
-    val estados = ReglasSecciones.estados(resumen)
+    val estados = ReglasSecciones.estados(resumen, exigirRiesgos = decision == null)
 
     com.duoc.aquaflow.ui.components.Guardando(ocupado || ui.enviando)
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Resumen de faena") },
-                navigationIcon = { TextButton(onClick = onVolver) { Text("Volver") } }
+            BarraFaena(
+                titulo = "Resumen de faena",
+                onVolver = onVolver,
+                habilitada = !ocupado && !ui.enviando
             )
         }
     ) { padding ->
         Column(
-            Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Revisión de la operación", style = MaterialTheme.typography.headlineSmall)
-                Text("Confirma los datos y resuelve la autorización.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Revisa los antecedentes de la faena.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val evaluacion = ReglasDecision.evaluar(resumen)
-            AquaSectionCard(title = "Estado de la faena") {
+            AquaSectionCard(title = "Estado de la faena", icon = Icons.Default.Shield) {
                 SemaforoFaena(evaluacion.resultado)
-                evaluacion.motivos.forEach { Text(it) }
+                if (evaluacion.motivos.isNotEmpty()) {
+                    Text(
+                        "${evaluacion.motivos.size} observaciones en el expediente",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            if (evaluacion.motivos.isNotEmpty()) {
+                AquaSectionCard(title = "Motivos de revisión", icon = Icons.Default.Info, collapsible = true) {
+                    evaluacion.motivos.forEach { Text(it) }
+                }
             }
             if (faltantes.isNotEmpty()) {
-                Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                AquaSectionCard(title = "Resumen incompleto", icon = Icons.Default.Info) {
                     Text(
-                        "Resumen incompleto · Falta: ${faltantes.joinToString()}",
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        "Falta: ${faltantes.joinToString()}",
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
 
-            Seccion("Apertura") {
-                Text("Estado: ${estados.getValue("Apertura").texto}")
+            AquaSectionCard(title = "Pronóstico marítimo", subtitle = "Open-Meteo · Consulta registrada en la apertura", icon = Icons.Default.Waves) {
+                val clima = apertura.meteorologia
+                AlertasMeteorologicas(resumen, clima)
+                if (clima != null) DatosMeteorologiaMaritima(clima)
+                else Text("No hay una consulta meteorológica guardada.")
+                Text("Contrasta el pronóstico con la verificación en terreno.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            AquaSectionCard(title = "Apertura", subtitle = estados.getValue("Apertura").texto, icon = Icons.Default.Work, collapsible = true) {
                 Text(apertura.centroCultivo.ifBlank { "Centro sin definir" })
                 Text("${apertura.fecha} ${apertura.hora}".trim())
                 Text("Buzo: ${apertura.buzoAsignado.ifBlank { "sin asignar" }}")
                 Text("Supervisor: ${apertura.supervisorACargo.ifBlank { "sin asignar" }}")
             }
 
-            Seccion("Checklist de equipos") {
-                Text("Estado: ${estados.getValue("Checklist").texto}")
+            AquaSectionCard(title = "Checklist de equipos", subtitle = estados.getValue("Checklist").texto, icon = Icons.Default.Inventory2, collapsible = true) {
                 val items = resumen.checklist?.items.orEmpty()
                 if (resumen.checklist != null && items.isEmpty()) Text("Sin equipos registrados")
                 items.forEach {
                     Text("${it.titulo} · ${it.estado.texto()}")
                     if (it.notas.isNotBlank()) Text("Nota · ${it.notas}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                resumen.checklist?.let {
+            }
+
+            resumen.checklist?.takeIf { it.fotosEvidencia.isNotEmpty() }?.let {
+                AquaSectionCard(
+                    title = "Evidencia fotográfica",
+                    subtitle = "${it.fotosEvidencia.size} fotos registradas",
+                    icon = Icons.Default.PhotoLibrary,
+                    collapsible = true
+                ) {
                     val asociaciones = it.fotosAsociadasPorEquipo()
                     val nombresPorFoto = it.items.mapNotNull { item ->
                         asociaciones[item.id]?.let { referencia -> referencia to item.titulo }
@@ -126,7 +165,6 @@ fun ResumenFaenaScreen(
                     val categoriasPorFoto = it.items.mapNotNull { item ->
                         asociaciones[item.id]?.let { referencia -> referencia to item.categoria }
                     }.toMap()
-                    Text("Fotos de evidencia: ${it.fotosEvidencia.size}")
                     com.duoc.aquaflow.ui.components.EvidenciasGaleria(
                         fotos = it.fotosEvidencia,
                         nombresPorFoto = nombresPorFoto,
@@ -136,8 +174,7 @@ fun ResumenFaenaScreen(
                 }
             }
 
-            Seccion("AST") {
-                Text("Estado: ${estados.getValue("AST").texto}")
+            AquaSectionCard(title = "AST", subtitle = estados.getValue("AST").texto, icon = Icons.AutoMirrored.Filled.Assignment, collapsible = true) {
                 val ast = resumen.ast
                 if (ast != null) {
                     Text(ast.tipologia)
@@ -147,24 +184,31 @@ fun ResumenFaenaScreen(
                 }
             }
 
-            Seccion("Salud") {
-                val e = resumen.encuesta
-                when {
-                    e == null -> Text("Estado: ${estados.getValue("Encuesta de salud").texto}")
-                    estados.getValue("Encuesta de salud") == EstadoSeccion.COMPLETA ->
-                        SemaforoSalud(Reglas.nivelSalud(e.sistolica, e.diastolica, e.saturacion, e.alertasEncuesta.size))
-                    else -> Text("Estado: ${estados.getValue("Encuesta de salud").texto}")
+            AquaSectionCard(title = "Salud", subtitle = estados.getValue("Encuesta de salud").texto, icon = Icons.Default.FavoriteBorder, collapsible = true) {
+                val encuesta = resumen.encuesta
+                if (encuesta == null) {
+                    Text("Sin mediciones registradas.")
+                } else {
+                    if (encuesta.sistolica > 0 && encuesta.diastolica > 0) {
+                        Text("Presión arterial: ${encuesta.sistolica}/${encuesta.diastolica} mmHg")
+                    }
+                    if (encuesta.saturacion > 0) Text("Saturación: ${encuesta.saturacion} %")
+                    if (estados.getValue("Encuesta de salud") == EstadoSeccion.COMPLETA) {
+                        SemaforoSalud(Reglas.nivelSalud(encuesta.sistolica, encuesta.diastolica, encuesta.saturacion, encuesta.alertasEncuesta.size))
+                    }
+                    encuesta.alertasEncuesta.forEach { pregunta ->
+                        Text("Alerta: $pregunta", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
 
-            Seccion("Checklist de tareas") {
-                Text("Estado: ${estados.getValue("Checklist de tareas").texto}")
+            AquaSectionCard(title = "Checklist de tareas", subtitle = estados.getValue("Checklist de tareas").texto, icon = Icons.Default.Checklist, collapsible = true) {
                 ListadoTareas(resumen.tareas?.items.orEmpty())
             }
 
             errorExterno?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (rol == Rol.SUPERVISOR) ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Seccion("Decisión") {
+            AquaSectionCard(title = "Decisión", icon = Icons.Default.Gavel) {
                 when {
                     // Ya decidida: se muestra el registro y se cierra el formulario
                     decision != null -> {
@@ -187,18 +231,18 @@ fun ResumenFaenaScreen(
                         OutlinedTextField(
                             value = ui.motivo,
                             onValueChange = vm::cambiarMotivo,
-                            label = { Text("Motivo (obligatorio al rechazar)") },
+                            label = { Text("Motivo de la decisión (obligatorio)") },
                             modifier = Modifier.fillMaxWidth()
                         )
                         ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                enabled = resultado != null && !ocupado,
+                                enabled = resultado != null && resultado != ResultadoFaena.REQUIERE_REVISION && !ocupado && !ui.enviando && ui.motivo.isNotBlank(),
                                 onClick = { vm.decidir(Decision.AUTORIZADA, resumen, rol, nombreUsuario)?.let(onDecidir) },
                                 modifier = Modifier.weight(1f)
                             ) { Text("Autorizar") }
                             OutlinedButton(
-                                enabled = resultado != null && !ocupado,
+                                enabled = resultado != null && !ocupado && !ui.enviando && ui.motivo.isNotBlank(),
                                 onClick = { vm.decidir(Decision.RECHAZADA, resumen, rol, nombreUsuario)?.let(onDecidir) },
                                 modifier = Modifier.weight(1f)
                             ) { Text("Rechazar") }
@@ -207,7 +251,7 @@ fun ResumenFaenaScreen(
                 }
             }
             if (cierre != null) {
-                Seccion("Faena cerrada") {
+                AquaSectionCard(title = "Faena cerrada", icon = Icons.AutoMirrored.Filled.FactCheck, collapsible = true) {
                     Text("Tiempo de inmersión: ${cierre.duracionMinutos} minutos")
                     cierre.mediciones?.let { DatosMediciones(it) }
                     Text("Observaciones: ${cierre.observaciones}")
@@ -219,12 +263,6 @@ fun ResumenFaenaScreen(
 
         }
     }
-}
-
-// Tarjeta con título para cada parte del resumen
-@Composable
-private fun Seccion(titulo: String, contenido: @Composable () -> Unit) {
-    AquaSectionCard(title = titulo) { contenido() }
 }
 
 private fun EstadoEquipo.texto() = when (this) {

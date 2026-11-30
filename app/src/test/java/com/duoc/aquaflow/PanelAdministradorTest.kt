@@ -95,7 +95,7 @@ class PanelAdministradorTest {
         repo.guardarTareas("f1", resumen.tareas!!)
         advanceUntilIdle()
         assertEquals(GrupoFaena.ABIERTAS, ReglasPanel.grupo(vm.state.value.faenas.single()))
-        repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "", "jefe"), jefe)
+        repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "jefe"), jefe)
         advanceUntilIdle()
         assertEquals(GrupoFaena.EN_PROCESO, ReglasPanel.grupo(vm.state.value.faenas.single()))
         repo.iniciar("f1", supervisor)

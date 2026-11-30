@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -54,8 +53,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +73,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -86,6 +82,7 @@ import com.duoc.aquaflow.model.CENTROS_MARITIMOS
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.ui.components.AquaOptionPicker
 import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.CampoFecha
 import com.duoc.aquaflow.ui.theme.AquaAzulMedio
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
@@ -183,35 +180,15 @@ fun AperturaFaenaScreen(
     Scaffold(
         containerColor = AquaGrisSuave,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text(
-                            "Apertura de Faena",
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            apertura.centroCultivo.ifBlank { "Centro sin asignar" },
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            BarraFaena(
+                titulo = "Apertura de faena",
+                subtitulo = apertura.centroCultivo.ifBlank { "Centro sin asignar" },
+                habilitada = !ui.ocupado,
+                onVolver = {
+                    focusManager.clearFocus()
+                    confirmarSalida = true
                 },
-                navigationIcon = {
-                    IconButton(
-                        enabled = !ui.ocupado,
-                        onClick = {
-                            focusManager.clearFocus()
-                            confirmarSalida = true
-                        }
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                actions = {
+                acciones = {
                     Box {
                         IconButton(
                             onClick = {
@@ -235,13 +212,7 @@ fun AperturaFaenaScreen(
                             )
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF182B3A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                )
+                }
             )
         },
         bottomBar = {

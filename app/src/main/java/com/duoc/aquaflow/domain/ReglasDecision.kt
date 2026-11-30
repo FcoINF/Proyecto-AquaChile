@@ -82,8 +82,7 @@ object ReglasDecision {
     fun errorDecision(decision: Decision, resultado: ResultadoFaena, motivo: String): String? = when {
         decision == Decision.AUTORIZADA && resultado == ResultadoFaena.REQUIERE_REVISION ->
             "Una faena en estado rojo no puede ser autorizada. Corrige los bloqueos críticos y vuelve a evaluarla"
-        decision == Decision.RECHAZADA && motivo.isBlank() ->
-            "Indica el motivo del rechazo"
+        motivo.isBlank() -> "Indica el motivo de la decisión"
         else -> null
     }
 }

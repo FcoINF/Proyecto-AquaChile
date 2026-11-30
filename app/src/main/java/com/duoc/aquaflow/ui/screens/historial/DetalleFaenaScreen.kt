@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Air
@@ -20,9 +19,11 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,29 +32,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.domain.ReglasCierre
-import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.domain.ReglasDecision
+import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.*
+import com.duoc.aquaflow.ui.components.AlertasMeteorologicas
+import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.CierreFaenaFormulario
 import com.duoc.aquaflow.ui.components.DatosMediciones
+import com.duoc.aquaflow.ui.components.DatosMeteorologiaMaritima
 import com.duoc.aquaflow.ui.components.EvidenciasGaleria
 import com.duoc.aquaflow.ui.components.Guardando
 import com.duoc.aquaflow.ui.components.ListadoTareas
 import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.components.SemaforoFaena
-import com.duoc.aquaflow.ui.components.AquaSectionCard
-import androidx.compose.runtime.setValue
-import androidx.compose.material3.AlertDialog
 import com.duoc.aquaflow.ui.components.SemaforoSalud
 import com.duoc.aquaflow.ui.theme.AquaAzul
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaVerde
 import com.duoc.aquaflow.ui.theme.SemaforoAmarillo
-import com.duoc.aquaflow.viewmodel.ResumenFaenaViewModel
 import com.duoc.aquaflow.viewmodel.MeteorologiaUi
-import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
+import com.duoc.aquaflow.viewmodel.ResumenFaenaViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,7 +101,7 @@ fun DetalleFaenaScreen(
     val decision = faena.decision
     val resultado = ReglasDecision.resultado(resumen)
     val faltantes = ReglasDecision.faltantes(resumen, exigirRiesgos = decision == null)
-    val estados = ReglasSecciones.estados(resumen)
+    val estados = ReglasSecciones.estados(resumen, exigirRiesgos = decision == null)
     var confirmarRetiro by androidx.compose.runtime.saveable.rememberSaveable(apertura.id) {
         androidx.compose.runtime.mutableStateOf(false)
     }
@@ -117,16 +119,10 @@ fun DetalleFaenaScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Detalle de faena") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver al historial"
-                        )
-                    }
-                }
+            BarraFaena(
+                titulo = "Detalle de faena",
+                onVolver = onVolver,
+                habilitada = !ocupado
             )
         }
     ) { padding ->
@@ -174,14 +170,8 @@ fun DetalleFaenaScreen(
                         if (resultado == ResultadoMeteorologia.SinConexion) Text("Sin conexión para consultar Open-Meteo.")
                         if (clima != null) Text("Consulta actual del centro", style = MaterialTheme.typography.titleSmall)
                     }
-                    if (clima != null) {
-                        Text("Consulta: ${formatearFecha(clima.consultadaEn)}")
-                        Text("Hora del modelo: ${formatearFecha(clima.horaModelo)}",
-                            style = MaterialTheme.typography.bodySmall)
-                        Text("Oleaje: ${medidaModelo(clima.alturaOla, "m")} · Período: ${medidaModelo(clima.periodoOla, "s")}")
-                        Text("Dirección: ${medidaModelo(clima.direccionOla, "°")}")
-                        Text("Temperatura superficial: ${medidaModelo(clima.temperaturaSuperficial, "°C")}")
-                    }
+                    AlertasMeteorologicas(resumen, clima)
+                    if (clima != null) DatosMeteorologiaMaritima(clima)
                     Text(if (apertura.condicionesListas) "Verificación en terreno registrada."
                         else "Verificación en terreno pendiente.", style = MaterialTheme.typography.bodySmall)
                     if (guardada == null && onConsultarClima != null) {
@@ -229,9 +219,11 @@ fun DetalleFaenaScreen(
             item { SeccionCondiciones(apertura) }
             item { SeccionChecklist(resumen.checklist, estados.getValue("Checklist")) }
             item { SeccionAst(resumen.ast) }
-            if (resumen.tareas != null) item {
-                SeccionDetalle(titulo = "Checklist de tareas", icono = Icons.AutoMirrored.Filled.Assignment) {
-                    ListadoTareas(resumen.tareas.items)
+            resumen.tareas?.let { tareas ->
+                item {
+                    SeccionDetalle(titulo = "Checklist de tareas", icono = Icons.AutoMirrored.Filled.Assignment) {
+                        ListadoTareas(tareas.items)
+                    }
                 }
             }
 
@@ -246,6 +238,11 @@ fun DetalleFaenaScreen(
                     motivo = ui.motivo,
                     uiError = ui.error,
                     puedeDecidir = !ocupado && if (onActualizar != null) expedienteRemoto?.publicado == true else resultado != null,
+                    motivoBloqueoDecision = if (onActualizar != null && expedienteRemoto?.publicado != true)
+                        "La decisión se habilita cuando el expediente esté publicado. Actualiza el expediente para consultar su estado."
+                    else if (resultado == null && onActualizar == null)
+                        "Falta completar: " + faltantes.joinToString(", ") + "."
+                    else null,
                     ocupado = ocupado,
                     onAuditarAutorizacion = onAuditarAutorizacion,
                     semaforoRemoto = expedienteRemoto?.semaforo
@@ -825,6 +822,7 @@ private fun SeccionDecision(
     motivo: String,
     uiError: String?,
     puedeDecidir: Boolean,
+    motivoBloqueoDecision: String?,
     ocupado: Boolean,
     onAuditarAutorizacion: ((String) -> Unit)?,
     semaforoRemoto: com.duoc.aquaflow.data.remote.SemaforoRemoto?
@@ -897,6 +895,9 @@ private fun SeccionDecision(
             }
 
             else -> {
+                motivoBloqueoDecision?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (rojo) {
                     Text(
                         "Autorización bloqueada: el expediente está en rojo. Una justificación no puede omitir un bloqueo crítico.",
@@ -917,7 +918,7 @@ private fun SeccionDecision(
                 OutlinedTextField(
                     value = motivo,
                     onValueChange = vm::cambiarMotivo,
-                    label = { Text(if (semaforoRemoto?.nivel == "AMARILLO") "Justificación de la revisión" else "Motivo (obligatorio al rechazar)") },
+                    label = { Text("Motivo de la decisión (obligatorio)") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 uiError?.let {
@@ -928,7 +929,7 @@ private fun SeccionDecision(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        enabled = puedeDecidir && !rojo,
+                        enabled = puedeDecidir && !rojo && motivo.isNotBlank(),
                         onClick = {
                             if (semaforoRemoto != null) onDecidir(RegistroDecision(Decision.AUTORIZADA, motivo, nombreUsuario))
                             else vm.decidir(Decision.AUTORIZADA, resumen, rol, nombreUsuario)?.let(onDecidir)
@@ -936,7 +937,7 @@ private fun SeccionDecision(
                         modifier = Modifier.weight(1f)
                     ) { Text("Autorizar") }
                     OutlinedButton(
-                        enabled = puedeDecidir,
+                        enabled = puedeDecidir && motivo.isNotBlank(),
                         onClick = {
                             if (semaforoRemoto != null) onDecidir(RegistroDecision(Decision.RECHAZADA, motivo, nombreUsuario))
                             else vm.decidir(Decision.RECHAZADA, resumen, rol, nombreUsuario)?.let(onDecidir)
@@ -1290,10 +1291,6 @@ private fun textoEstado(estado: EstadoEquipo): String = when (estado) {
     EstadoEquipo.OBSERVADO -> "Observado"
     EstadoEquipo.PENDIENTE -> "Pendiente"
 }
-
-private fun medidaModelo(valor: Double?, unidad: String): String =
-    valor?.let { java.text.NumberFormat.getNumberInstance(java.util.Locale("es", "CL")).format(it) + " " + unidad }
-        ?: "Sin datos"
 
 private fun formatearFecha(millis: Long): String =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(millis))

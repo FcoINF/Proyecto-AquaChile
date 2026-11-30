@@ -108,8 +108,8 @@ class ReglasDecisionTest {
     @Test fun rechazoSinMotivo_esError() =
         assertNotNull(ReglasDecision.errorDecision(Decision.RECHAZADA, ResultadoFaena.CUMPLE, "  "))
 
-    @Test fun autorizarVerdeSinMotivo_esValido() =
-        assertNull(ReglasDecision.errorDecision(Decision.AUTORIZADA, ResultadoFaena.CUMPLE, ""))
+    @Test fun autorizarVerdeSinMotivo_esError() =
+        assertNotNull(ReglasDecision.errorDecision(Decision.AUTORIZADA, ResultadoFaena.CUMPLE, ""))
 
     @Test fun autorizarRojoSinMotivo_esError() =
         assertNotNull(ReglasDecision.errorDecision(Decision.AUTORIZADA, ResultadoFaena.REQUIERE_REVISION, ""))

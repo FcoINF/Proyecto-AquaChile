@@ -1,16 +1,16 @@
 package com.duoc.aquaflow.viewmodel
 
 import android.content.Context
-import com.duoc.aquaflow.data.remote.DetalleRemoto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.duoc.aquaflow.data.repository.ConsultaAperturas
+import com.duoc.aquaflow.data.remote.DetalleRemoto
 import com.duoc.aquaflow.data.remote.FaenasRemotas
 import com.duoc.aquaflow.data.repository.CierreFaenas
-import com.duoc.aquaflow.model.RegistroCierre
+import com.duoc.aquaflow.data.repository.ConsultaAperturas
 import com.duoc.aquaflow.data.repository.RegistroFaena
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.PreChequeo
+import com.duoc.aquaflow.model.RegistroCierre
 import com.duoc.aquaflow.model.RegistroDecision
 import com.duoc.aquaflow.model.Usuario
 import kotlinx.coroutines.CancellationException
@@ -108,7 +108,7 @@ class DetalleAperturaViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorDecision.value = "No se pudo guardar la decisión. ${e.localizedMessage.orEmpty()}"
+                errorDecision.value = "No se pudo guardar la decisión. Actualiza el expediente antes de reintentar."
             } finally {
                 guardando.value = false
             }
@@ -126,7 +126,7 @@ class DetalleAperturaViewModel(
         viewModelScope.launch {
             try { servicio.iniciar(id, usuario) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { errorDecision.value = "No se pudo iniciar la faena. ${e.localizedMessage.orEmpty()}" }
+            catch (e: Exception) { errorDecision.value = "No se pudo iniciar la faena. Actualiza el expediente antes de reintentar." }
             finally { guardando.value = false }
         }
     }
@@ -147,7 +147,7 @@ class DetalleAperturaViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorDecision.value = "No se pudo guardar el cierre. ${e.localizedMessage.orEmpty()}"
+                errorDecision.value = "No se pudo guardar el cierre. Actualiza el expediente antes de reintentar."
             } finally {
                 guardando.value = false
             }

@@ -1,5 +1,9 @@
 package com.duoc.aquaflow.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.res.painterResource
+import com.duoc.aquaflow.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -52,6 +56,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.Usuario
@@ -59,14 +64,19 @@ import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraPronosticoUbicacion
 import com.duoc.aquaflow.ui.navigation.MainBottomBar
 import com.duoc.aquaflow.ui.navigation.Tab
+import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
 import com.duoc.aquaflow.ui.theme.AquaAzul
-import com.duoc.aquaflow.ui.theme.AquaAzulMedio
+import com.duoc.aquaflow.ui.theme.AquaAzulAccion
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
 import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
+import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
+import com.duoc.aquaflow.ui.theme.AquaVerdeEstado
 
-private val AzulAccion = Color(0xFF0755B8)
-private val TextoSecundario = Color(0xFF738096)
-private val VerdeEstado = Color(0xFF009F74)
+private val AzulAccion = AquaAzulAccion
+private val TextoSecundario = AquaTextoSecundario
+private val VerdeEstado = AquaVerdeEstado
 
 @Composable
 fun DashboardScreen(
@@ -96,8 +106,9 @@ fun DashboardScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = AquaGrisSuave,
         topBar = {
-            Column(Modifier.fillMaxWidth().background(AquaAzul).statusBarsPadding()) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
                 CabeceraDashboard(usuario = usuario, onSalir = onSalir)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
         bottomBar = { MainBottomBar(Tab.INICIO, tabsDashboard, onTab) }
@@ -107,7 +118,7 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 30.dp, vertical = 18.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             pronostico?.let { BarraPronosticoUbicacion(it) }
@@ -241,13 +252,27 @@ private fun CabeceraDashboard(
     val rol = if (usuario.rol == Rol.JEFE) "Jefe" else usuario.rol.texto
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(44.dp)
+            )
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("AquaChile", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text("Puerto Montt - Operaciones", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD6E0E6))
+            Text("AquaChile", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "Puerto Montt · Operaciones",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Box {
             Surface(
@@ -257,12 +282,11 @@ private fun CabeceraDashboard(
                     role = SemanticsRole.Button
                 },
                 shape = CircleShape,
-                color = AquaAzulMedio,
-                contentColor = Color.White,
-                border = BorderStroke(1.dp, Color(0xFF92A8B7))
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -286,22 +310,24 @@ private fun CabeceraDashboard(
 
 @Composable
 private fun UltimaFaenaCard(faena: FaenaGuardada?, onVerHistorial: () -> Unit) {
-    val apertura = faena?.resumen?.apertura
-    val buzo = apertura?.buzoAsignado?.takeIf(String::isNotBlank) ?: "Jorge Cárdenas"
-    val codigo = apertura?.id?.takeIf(String::isNotBlank)?.let { "ID: F-${it.take(8).uppercase()}" } ?: "ID: F-2026-1025"
-    val estado = when (faena?.estado) {
-        com.duoc.aquaflow.model.EstadoFaena.AUTORIZADA -> "Aprobado"
-        com.duoc.aquaflow.model.EstadoFaena.CERRADA -> "Finalizada"
-        com.duoc.aquaflow.model.EstadoFaena.EN_EJECUCION -> "En ejecución"
-        com.duoc.aquaflow.model.EstadoFaena.RECHAZADA -> "Rechazada"
-        com.duoc.aquaflow.model.EstadoFaena.PRECHEQUEO -> "En revisión"
-        null -> "Aprobado"
+    if (faena == null) {
+        AquaSectionCard(title = "Última faena registrada") {
+            Text("Aún no hay faenas registradas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
     }
-    val estadoColor = if (estado == "Aprobado" || estado == "Finalizada") VerdeEstado else AzulAccion
-    val estadoFondo = if (estado == "Aprobado" || estado == "Finalizada") Color(0xFFE7FBF3) else Color(0xFFE6F0FF)
-    val detalle = if (faena == null) "Finalizada hoy 10:42 hrs - Jaula 12"
-    else "${apertura?.fecha.orEmpty()} · ${apertura?.hora.orEmpty()} - ${apertura?.centroCultivo?.ifBlank { "Faena" }}"
-    val mediciones = faena?.cierre?.mediciones
+    val apertura = faena.resumen.apertura
+    val buzo = apertura.buzoAsignado.ifBlank { "Buzo por asignar" }
+    val codigo = "ID: F-${apertura.id.take(8).uppercase()}"
+    val (estado, estadoColor, estadoFondo) = when (faena.estado) {
+        EstadoFaena.AUTORIZADA -> Triple("Por iniciar", VerdeEstado, MaterialTheme.colorScheme.tertiaryContainer)
+        EstadoFaena.CERRADA -> Triple("Finalizada", TextoSecundario, AquaGrisSuave)
+        EstadoFaena.EN_EJECUCION -> Triple("En ejecución", AzulAccion, AquaAzulAccionSuave)
+        EstadoFaena.RECHAZADA -> Triple("Rechazada", AquaRojoEstado, MaterialTheme.colorScheme.errorContainer)
+        EstadoFaena.PRECHEQUEO -> Triple("Prechequeo", AquaAmbarEstado, Color(0xFFFFF1D6))
+    }
+    val detalle = "${apertura.fecha} · ${apertura.hora} - ${apertura.centroCultivo.ifBlank { "Centro sin asignar" }}"
+    val mediciones = faena.cierre?.mediciones
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -319,13 +345,13 @@ private fun UltimaFaenaCard(faena: FaenaGuardada?, onVerHistorial: () -> Unit) {
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE1E5E9)))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(color = Color(0xFFE6F0FF), shape = RoundedCornerShape(10.dp)) {
+                Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(10.dp)) {
                     Text("〰", modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = AzulAccion, style = MaterialTheme.typography.titleMedium)
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(buzo, style = MaterialTheme.typography.titleSmall, color = AquaAzul)
-                    Text("Buzo Comercial Intermedio", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                    Text("◷ $detalle", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA0A7B1))
+
+                    Text("◷ $detalle", style = MaterialTheme.typography.bodySmall, color = AquaTextoSecundario)
                 }
                 Surface(
                     color = estadoFondo,
@@ -355,7 +381,7 @@ private fun MetricaFaena(label: String, value: String, unit: String, modifier: M
             verticalArrangement = Arrangement.spacedBy(3.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF8A9BB3), maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = AquaTextoSecundario, maxLines = 1)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(value, style = MaterialTheme.typography.titleLarge, color = AquaAzul)
                 Text(unit, style = MaterialTheme.typography.labelSmall, color = Color(0xFF6F7D90), modifier = Modifier.padding(bottom = 3.dp))
@@ -396,7 +422,12 @@ private fun ModuloTerreno(
             }
             if (detalle != null) {
                 Surface(color = AzulAccion, shape = RoundedCornerShape(50)) {
-                    Text(detalle, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    Text(
+                        detalle,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White
+                    )
                 }
             } else {
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
