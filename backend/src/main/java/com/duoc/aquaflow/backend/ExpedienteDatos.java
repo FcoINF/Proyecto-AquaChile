@@ -1,6 +1,7 @@
 package com.duoc.aquaflow.backend;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -16,7 +17,13 @@ public record ExpedienteDatos(
         @NotNull @Size(max = 4) List<@NotNull @Valid Inspeccion> checklist,
         @Valid Salud saludInicial,
         @Valid Ast ast,
-        @NotNull @Size(max = 50) List<@NotNull @Valid Tarea> tareas) {
+        @NotNull @Size(max = 50) List<@NotNull @Valid Tarea> tareas,
+        JsonNode planInmersion) {
+
+    // Mantiene el plan almacenado por versiones anteriores del formulario.
+    ExpedienteDatos conPlanInmersion(JsonNode plan) {
+        return new ExpedienteDatos(checklist, saludInicial, ast, tareas, plan);
+    }
 
     public enum Equipo { MALETA_AIRE, FILTROS_COMPRESOR, ALETAS, CENSUS }
     public enum EstadoEquipo { CUMPLE, OBSERVADO, NO_CUMPLE, PENDIENTE }

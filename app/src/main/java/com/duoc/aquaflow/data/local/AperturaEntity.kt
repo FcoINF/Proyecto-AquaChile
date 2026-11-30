@@ -42,7 +42,8 @@ data class AperturaEntity(
     val tareasJson: String? = null,
     val inicioJson: String? = null,
     val intentosBloqueadosJson: String = "[]",
-    val meteorologiaJson: String? = null
+    val meteorologiaJson: String? = null,
+    val planInmersionJson: String? = null // Conserva los datos de instalaciones que ya usaron el formulario.
 ) {
     fun aModelo() = PreChequeo(
         id, centroCultivo, fecha, hora, buzoAsignado, supervisorACargo,

@@ -89,7 +89,9 @@ fun DetalleFaenaScreen(
     onEditarExpediente: (() -> Unit)? = null,
     envio: com.duoc.aquaflow.data.local.EnvioFaena? = null,
     climaActual: MeteorologiaUi = MeteorologiaUi(),
-    onConsultarClima: (() -> Unit)? = null
+    onConsultarClima: (() -> Unit)? = null,
+    consultaDescompresion: (@Composable (() -> Unit) -> Unit)? = null,
+    familiaTablas: FamiliaTablas? = null
 ) {
     val ui by vm.ui.collectAsState()
     val resumen = faena.resumen
@@ -266,12 +268,27 @@ fun DetalleFaenaScreen(
 
             val propietario = rol == Rol.SUPERVISOR && apertura.supervisorACargo == nombreUsuario
             if (faena.inicio != null) item { Text("Inicio: ${formatearFecha(faena.inicio.iniciadoEn)} · ${faena.inicio.iniciadoPor}") }
-            if (propietario && faena.estado == EstadoFaena.AUTORIZADA && onIniciar != null) item {
-                Button(
-                    onClick = onIniciar,
-                    enabled = !ocupado && resultado != null && resultado != ResultadoFaena.REQUIERE_REVISION,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Cierre faena") }
+            if (propietario && faena.estado == EstadoFaena.AUTORIZADA && onIniciar != null) {
+                item(key = "acciones-inmersion") {
+                    var mostrarTabla by androidx.compose.runtime.saveable.rememberSaveable(apertura.id) {
+                        androidx.compose.runtime.mutableStateOf(false)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (consultaDescompresion != null) {
+                            OutlinedButton(
+                                onClick = { mostrarTabla = true },
+                                enabled = !ocupado,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Consultar tabla de descompresión") }
+                            if (mostrarTabla) consultaDescompresion { mostrarTabla = false }
+                        }
+                        Button(
+                            onClick = onIniciar,
+                            enabled = !ocupado && resultado != null && resultado != ResultadoFaena.REQUIERE_REVISION,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Iniciar inmersión") }
+                    }
+                }
             }
             val cierre = faena.cierre
             when {
@@ -294,7 +311,10 @@ fun DetalleFaenaScreen(
                         Text("Encuesta de salud de salida · Buzo: ${apertura.buzoAsignado}")
                         val bloqueo = if (expedienteRemoto == null) ReglasCierre.bloqueoCritico(resumen)
                         else expedienteRemoto.semaforo?.bloqueos?.takeIf { it.isNotEmpty() }?.joinToString(" ")
-                        CierreFaenaFormulario(apertura.id, ocupado = ocupado, bloqueo = bloqueo, onCerrar = onCerrar)
+                        CierreFaenaFormulario(
+                            apertura.id, ocupado = ocupado, bloqueo = bloqueo,
+                            familiaTablas = familiaTablas, iniciadoEn = faena.inicio?.iniciadoEn, onCerrar = onCerrar
+                        )
                     }
                 }
             }

@@ -1,12 +1,17 @@
 package com.duoc.aquaflow.navigation
 
 import android.net.Uri
+import android.content.Context
 import com.duoc.aquaflow.model.Rol
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,9 +33,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.duoc.aquaflow.data.repository.PreChequeoRepository
 import com.duoc.aquaflow.model.ResumenFaena
+import com.duoc.aquaflow.model.FamiliaTablas
+import com.duoc.aquaflow.model.InmersionAnterior
+import com.duoc.aquaflow.model.PreChequeo
+import com.duoc.aquaflow.model.Usuario
 import com.duoc.aquaflow.model.CENTROS_MARITIMOS
 import com.duoc.aquaflow.ui.navigation.Tab
 import com.duoc.aquaflow.ui.components.deseleccionarAlTocarODeslizar
+import com.duoc.aquaflow.ui.components.ConsultaDescompresionDialog
 import com.duoc.aquaflow.ui.navigation.tabsPara
 import com.duoc.aquaflow.ui.screens.AperturaFaenaScreen
 import com.duoc.aquaflow.ui.screens.AstScreen
@@ -62,6 +72,7 @@ import com.duoc.aquaflow.data.remote.PronosticoApi
 import com.duoc.aquaflow.data.repository.MeteorologiaRepository
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.viewmodel.SesionViewModel
+import kotlinx.coroutines.CancellationException
 
 private const val MODO_DEMO_SIN_PERSISTENCIA = false
 
@@ -288,6 +299,13 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 }
                 val vm: DetalleAperturaViewModel = viewModel(factory = factory)
                 val state by vm.state.collectAsState()
+                val preferenciasTablas = remember(context) {
+                    context.getSharedPreferences("plan_inmersion", Context.MODE_PRIVATE)
+                }
+                var familiaTablas by remember(preferenciasTablas, actual.nombre) {
+                    val nombre = preferenciasTablas.getString(actual.nombre, null)
+                    mutableStateOf(FamiliaTablas.entries.find { it.name == nombre })
+                }
                 val faenaGuardada = state.faena
                 val envio = envios.firstOrNull { it.faena == id }
                 LaunchedEffect(envio?.estado) {
@@ -330,7 +348,18 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                                 nav.navigate("faena?aperturaId=${Uri.encode(id)}")
                             } } }
                         } else null,
-                        onRevisarAlerta = if (actual.rol == Rol.JEFE) servidor?.let { vm::revisarAlerta } else null
+                        onRevisarAlerta = if (actual.rol == Rol.JEFE) servidor?.let { vm::revisarAlerta } else null,
+                        familiaTablas = familiaTablas,
+                        consultaDescompresion = { cerrar ->
+                            ConsultaDescompresion(
+                                apertura, actual, repository, servidor, familiaTablas,
+                                onCambiarFamilia = { seleccion ->
+                                    familiaTablas = seleccion
+                                    preferenciasTablas.edit().putString(actual.nombre, seleccion.name).apply()
+                                },
+                                onCerrar = cerrar
+                            )
+                        }
                     )
                 } else {
                     DetalleAperturaScreen(state, onVolver = { nav.popBackStack() }, onReintentar = vm::reintentar)
@@ -511,7 +540,7 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 val ui by faena.ui.collectAsState()
                 val actual = usuario
 
-                if (actual != null) {
+                if (actual != null && ui.apertura.id.isNotBlank()) {
                     val resumen = ResumenFaena(ui.apertura, ui.checklist, ui.ast, ui.encuesta, ui.tareas)
                     val vm: ResumenFaenaViewModel = viewModel()
                     ResumenFaenaScreen(
@@ -537,5 +566,56 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConsultaDescompresion(
+    apertura: PreChequeo,
+    usuario: Usuario,
+    repositorio: PreChequeoRepository,
+    servidor: FaenasRemotas?,
+    familia: FamiliaTablas?,
+    onCambiarFamilia: (FamiliaTablas) -> Unit,
+    onCerrar: () -> Unit
+) {
+    key(apertura.id, apertura.buzoId, usuario.nombre) {
+        var recarga by remember { mutableIntStateOf(0) }
+        var remota by remember { mutableStateOf<InmersionAnterior?>(null) }
+        var consultando by remember { mutableStateOf(servidor != null) }
+        var errorHistorial by remember { mutableStateOf(false) }
+        val local by remember(repositorio) {
+            repositorio.observarUltimaInmersion(apertura, usuario)
+        }.collectAsState(initial = null)
+        LaunchedEffect(servidor, recarga) {
+            val servicio = servidor ?: return@LaunchedEffect
+            consultando = true
+            errorHistorial = false
+            try {
+                remota = servicio.ultimaInmersion(apertura)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                errorHistorial = true
+            } finally {
+                consultando = false
+            }
+        }
+        val estadoHistorial = when {
+            servidor == null -> "Historial de esta cuenta en el dispositivo."
+            consultando -> "Consultando los registros de esta cuenta en el servidor…"
+            errorHistorial -> "Servidor no disponible. Verifica si hay inmersiones en otras bitácoras."
+            else -> "Historial disponible para esta cuenta. Verifica si hay registros externos."
+        }
+        ConsultaDescompresionDialog(
+            familia = familia,
+            buzo = apertura.buzoAsignado,
+            anterior = listOfNotNull(local, remota).maxByOrNull { it.cierreRegistradoEn },
+            estadoHistorial = estadoHistorial,
+            consultando = consultando,
+            onActualizarHistorial = servidor?.let { { recarga++ } },
+            onCambiarFamilia = onCambiarFamilia,
+            onCerrar = onCerrar
+        )
     }
 }

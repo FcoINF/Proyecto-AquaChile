@@ -11,12 +11,14 @@ import com.duoc.aquaflow.model.EncuestaSalud
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.FormularioAst
 import com.duoc.aquaflow.model.IntentoBloqueado
+import com.duoc.aquaflow.model.InmersionAnterior
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.model.RegistroDecision
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.Usuario
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 interface BorradoresApertura {
@@ -64,6 +66,19 @@ private fun PreChequeo.comoFaenaSinSecciones() =
 
 class PreChequeoRepository(private val dao: PreChequeoDao) :
     BorradoresApertura, ConsultaAperturas, RegistroFaena, CierreFaenas {
+
+    fun observarUltimaInmersion(apertura: PreChequeo, usuario: Usuario): Flow<InmersionAnterior?> {
+        if (usuario.rol != Rol.SUPERVISOR || apertura.buzoId.isBlank() || apertura.buzoId == "LEGACY-BUZO") {
+            return flowOf(null)
+        }
+        return dao.observarCierresDelBuzo(apertura.buzoId, usuario.nombre, apertura.id).map { cierres ->
+            cierres.mapNotNull { fila ->
+                FaenaCodec.cierreDesde(fila.cierreJson)?.let { cierre ->
+                    InmersionAnterior(fila.id, fila.centroCultivo, cierre.cerradoEn, cierre.mediciones)
+                }
+            }.maxByOrNull { it.cierreRegistradoEn }
+        }
+    }
 
     // Si la apertura no cambió, conserva las secciones ya guardadas. Si cambió, quedan en blanco:
     // es la misma regla que aplica FaenaViewModel en pantalla al editar la apertura.

@@ -84,14 +84,15 @@ class Expedientes {
                     INSERT INTO expedientes (id, version, operacion, contenido, buzo_id, publicado)
                     VALUES (:id, 1, :operacion, :contenido, :buzo, :publicado)
                     """).param("id", id).param("operacion", operacion == null ? UUID.randomUUID() : operacion)
-                    .param("contenido", codificar(datos)).param("buzo", buzo).param("publicado", publicar).update();
+                    .param("contenido", codificar(datos.conPlanInmersion(null))).param("buzo", buzo)
+                    .param("publicado", publicar).update();
         } else {
             verificarVersion(anterior, version);
             exigirEditable(anterior);
             if (publicar && operacion != null) {
                 exigir(operacion.equals(anterior.operacion()), "La publicación pertenece a otro envío.");
             }
-            actualizarDatos(id, datos);
+            actualizarDatos(id, datos.conPlanInmersion(anterior.datos().planInmersion()));
             jdbc.sql("UPDATE expedientes SET publicado = :publicado, operacion = :operacion WHERE id = :id")
                     .param("publicado", publicar).param("operacion", operacion == null ? anterior.operacion() : operacion)
                     .param("id", id).update();
@@ -176,8 +177,13 @@ class Expedientes {
         if (fila.inicio() == null || fila.decision() == null || fila.decision().resultado() != Resultado.AUTORIZADA) {
             throw faenas.registrarBloqueo(id, "CIERRE", supervisor, "La faena debe estar autorizada y en ejecución.");
         }
-        exigir(cierre.mediciones().cerradoEn() >= fila.inicio().registradaEn().toInstant().toEpochMilli(),
+        long inicioEn = fila.inicio().registradaEn().toInstant().toEpochMilli();
+        long hastaEn = Math.min(cierre.mediciones().cerradoEn(), ahora().toInstant().toEpochMilli());
+        exigir(hastaEn > inicioEn,
                 "La fecha de cierre debe ser posterior al inicio.");
+        long maximoMinutos = 1 + (hastaEn - inicioEn - 1) / 60_000;
+        exigir(cierre.duracionMinutos() <= maximoMinutos,
+                "La duración no puede superar los " + maximoMinutos + " min disponibles desde el inicio registrado.");
         faenas.insertarCierre(id, cierre.mediciones());
         jdbc.sql("""
                 INSERT INTO bitacoras (faena, duracion, observaciones, responsable, salud_salida)
@@ -328,7 +334,7 @@ class Expedientes {
         var checklist = datos.checklist().stream()
                 .map(i -> i.equipo() == equipo ? new Inspeccion(i.equipo(), i.estado(), i.notas(), null) : i)
                 .toList();
-        actualizarDatos(id, new ExpedienteDatos(checklist, datos.saludInicial(), datos.ast(), datos.tareas()));
+        actualizarDatos(id, new ExpedienteDatos(checklist, datos.saludInicial(), datos.ast(), datos.tareas(), datos.planInmersion()));
     }
 
     private String codificar(Object datos) {

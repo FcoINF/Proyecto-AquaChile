@@ -209,6 +209,17 @@ class FaenasRemotas(val url: String) {
     suspend fun listar(): List<AperturaRemota> =
         consultar { api.listar(sesionActiva()) }
 
+    suspend fun ultimaInmersion(apertura: PreChequeo): InmersionAnterior? {
+        if (apertura.buzoId.isBlank() || apertura.buzoId == "LEGACY-BUZO") return null
+        return listar().asSequence()
+            .filter { it.id != apertura.id && it.datos.buzoId == apertura.buzoId }
+            .mapNotNull { anterior ->
+                anterior.cierre?.let { cierre ->
+                    InmersionAnterior(anterior.id, anterior.datos.centroCultivo, cierre.cerradoEn, cierre.mediciones())
+                }
+            }.maxByOrNull { it.cierreRegistradoEn }
+    }
+
     suspend fun cerrar(id: String, cierre: RegistroCierre) {
         val mediciones = requireNotNull(cierre.mediciones)
         consultar { api.cerrar(sesionActiva(), id, CierreRemoto(cierre.duracionMinutos, cierre.observaciones,

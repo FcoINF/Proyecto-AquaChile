@@ -11,6 +11,8 @@ import com.duoc.aquaflow.model.IntentoBloqueado
 import com.duoc.aquaflow.model.Decision
 import com.duoc.aquaflow.model.ResultadoFaena
 
+data class CierreDelBuzo(val id: String, val centroCultivo: String, val cierreJson: String)
+
 @Dao
 interface PreChequeoDao {
     @Upsert
@@ -23,7 +25,7 @@ interface PreChequeoDao {
         guardar(if (previa != null && previa.mismosDatosQue(nueva)) nueva.copy(
             checklistJson = previa.checklistJson, astJson = previa.astJson,
             encuestaJson = previa.encuestaJson, tareasJson = previa.tareasJson,
-            intentosBloqueadosJson = previa.intentosBloqueadosJson
+            intentosBloqueadosJson = previa.intentosBloqueadosJson, planInmersionJson = previa.planInmersionJson
         ) else nueva.copy(intentosBloqueadosJson = previa?.intentosBloqueadosJson ?: "[]"))
     }
 
@@ -66,6 +68,9 @@ interface PreChequeoDao {
     @Query("UPDATE aperturas SET tareasJson = :json, actualizadoEn = :ahora WHERE id = :id AND decisionJson IS NULL")
     suspend fun guardarTareas(id: String, json: String, ahora: Long): Int
 
+    @Query("SELECT id, centroCultivo, cierreJson FROM aperturas WHERE buzoId = :buzo AND supervisorACargo = :supervisor AND id != :actual AND cierreJson IS NOT NULL")
+    fun observarCierresDelBuzo(buzo: String, supervisor: String, actual: String): Flow<List<CierreDelBuzo>>
+
     @Transaction
     suspend fun iniciarValidada(id: String, usuario: com.duoc.aquaflow.model.Usuario) {
         val fila = checkNotNull(buscar(id)) { "La faena no existe." }
@@ -89,14 +94,18 @@ interface PreChequeoDao {
         check(com.duoc.aquaflow.domain.ReglasCierre.puedeCerrar(faena, usuario)) {
             "Solo el supervisor propietario puede cerrar una faena en ejecución, una vez."
         }
+        val ahora = System.currentTimeMillis()
+        val inicio = checkNotNull(faena.inicio)
+        val maximoMinutos = com.duoc.aquaflow.domain.ReglasCierre.maximoDuracion(inicio.iniciadoEn, ahora)
         val error = com.duoc.aquaflow.domain.ReglasCierre.bloqueoCritico(faena.resumen)
-            ?: com.duoc.aquaflow.domain.ReglasCierre.errorCampos(cierre.duracionMinutos, cierre.observaciones, cierre.revisionSalida)
+            ?: com.duoc.aquaflow.domain.ReglasCierre.errorCampos(
+                cierre.duracionMinutos, cierre.observaciones, cierre.revisionSalida, maximoMinutos
+            )
             ?: com.duoc.aquaflow.domain.ReglasCierre.errorMediciones(cierre.mediciones, cierre.duracionMinutos)
         require(error == null) { error.orEmpty() }
         require(com.duoc.aquaflow.domain.ReglasSecciones.encuesta(cierre.saludSalida) == com.duoc.aquaflow.model.EstadoSeccion.COMPLETA) {
             "Completa la encuesta de salud de salida."
         }
-        val ahora = System.currentTimeMillis()
         val registro = cierre.copy(observaciones = cierre.observaciones.trim(), cerradoPor = usuario.nombre, cerradoEn = ahora)
         guardar(fila.copy(cierreJson = FaenaCodec.cierreATexto(registro), actualizadoEn = ahora))
     }

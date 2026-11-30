@@ -44,15 +44,15 @@ class FlujoOperativoUiTest {
                 onIniciar = { faena.value = faena.value.copy(inicio = RegistroInicio("supervisor", 1)) })
         } }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Volver al historial"))
-        compose.onNodeWithText("Cierre faena").assertDoesNotExist()
+        compose.onNodeWithText("Iniciar inmersión").assertDoesNotExist()
         compose.onNodeWithText("Cerrar faena").assertDoesNotExist()
         compose.runOnIdle { faena.value = faena.value.copy(decision = RegistroDecision(Decision.AUTORIZADA, "", "jefe")) }
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Cierre faena"))
-        compose.onNodeWithText("Cierre faena").assertIsEnabled().performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Iniciar inmersión"))
+        compose.onNodeWithText("Iniciar inmersión").assertIsEnabled().performClick()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Cerrar faena"))
         compose.onNodeWithText("Cerrar faena").assertExists()
         compose.onNodeWithText("Presión sistólica de salida").assertExists()
-        compose.onNodeWithText("Cierre faena").assertDoesNotExist()
+        compose.onNodeWithText("Iniciar inmersión").assertDoesNotExist()
     }
 
     @Test fun resultadoRojoDeshabilitaAutorizarPeroPermiteRechazar() {

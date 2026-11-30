@@ -45,7 +45,8 @@ class MigracionesRoomTest {
                         AquaFlowDatabase.MIGRACION_6_7,
                         AquaFlowDatabase.MIGRACION_7_8,
                         AquaFlowDatabase.MIGRACION_8_9,
-                        AquaFlowDatabase.MIGRACION_9_10
+                        AquaFlowDatabase.MIGRACION_9_10,
+                        AquaFlowDatabase.MIGRACION_10_11
                     ).build()
                 try {
                     val registro = db.preChequeoDao().buscar("f1")!!
@@ -109,7 +110,10 @@ class MigracionesRoomTest {
                     db.version = 7
                 }
                 val db = Room.databaseBuilder(context, AquaFlowDatabase::class.java, nombre)
-                    .addMigrations(AquaFlowDatabase.MIGRACION_7_8, AquaFlowDatabase.MIGRACION_8_9, AquaFlowDatabase.MIGRACION_9_10)
+                    .addMigrations(
+                        AquaFlowDatabase.MIGRACION_7_8, AquaFlowDatabase.MIGRACION_8_9,
+                        AquaFlowDatabase.MIGRACION_9_10, AquaFlowDatabase.MIGRACION_10_11
+                    )
                     .build()
                 try {
                         val registro = db.preChequeoDao().buscar("f1")!!

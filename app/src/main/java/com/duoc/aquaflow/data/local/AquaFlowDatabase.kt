@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [AperturaEntity::class, EnvioFaena::class, FragmentoFoto::class], version = 10, exportSchema = true)
+@Database(entities = [AperturaEntity::class, EnvioFaena::class, FragmentoFoto::class], version = 11, exportSchema = true)
 abstract class AquaFlowDatabase : RoomDatabase() {
     abstract fun preChequeoDao(): PreChequeoDao
     abstract fun sincronizacionDao(): SincronizacionDao
@@ -156,6 +156,12 @@ abstract class AquaFlowDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRACION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE aperturas ADD COLUMN planInmersionJson TEXT")
+            }
+        }
+
         @Volatile private var instancia: AquaFlowDatabase? = null
 
         fun obtener(context: Context): AquaFlowDatabase = instancia ?: synchronized(this) {
@@ -164,7 +170,7 @@ abstract class AquaFlowDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5,
-                    MIGRACION_5_6, MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9, MIGRACION_9_10
+                    MIGRACION_5_6, MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9, MIGRACION_9_10, MIGRACION_10_11
                 )
                 .build()
                 .also { instancia = it }
