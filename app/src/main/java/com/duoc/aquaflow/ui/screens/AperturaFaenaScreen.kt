@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +32,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -46,7 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -74,16 +71,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.model.CENTROS_MARITIMOS
 import com.duoc.aquaflow.model.PreChequeo
+import com.duoc.aquaflow.ui.components.AccionBorradorFaena
+import com.duoc.aquaflow.ui.components.AccionFaena
 import com.duoc.aquaflow.ui.components.AquaOptionPicker
 import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.CampoFecha
+import com.duoc.aquaflow.ui.components.PieAccionesFaena
 import com.duoc.aquaflow.ui.theme.AquaAzulMedio
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
 import com.duoc.aquaflow.ui.theme.AquaGrisSuave
@@ -106,7 +107,8 @@ fun AperturaFaenaScreen(
     onSalir: () -> Unit,
     meteorologia: MeteorologiaUi = MeteorologiaUi(),
     onActualizarMeteorologia: () -> Unit = {},
-    onEditarImc: ((String) -> Unit)? = null
+    onEditarImc: ((String) -> Unit)? = null,
+    editandoResumen: Boolean = false
 ) {
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
@@ -189,7 +191,7 @@ fun AperturaFaenaScreen(
                     confirmarSalida = true
                 },
                 acciones = {
-                    Box {
+                    if (!editandoResumen) Box {
                         IconButton(
                             onClick = {
                                 focusManager.clearFocus()
@@ -216,52 +218,44 @@ fun AperturaFaenaScreen(
             )
         },
         bottomBar = {
-            Column(
-                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-            ) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    ui.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall) }
-                    if (ui.ocupado) Text("Procesando apertura…", style = MaterialTheme.typography.bodySmall)
-                    Button(
+            PieAccionesFaena {
+                ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                ui.mensaje?.let {
+                    Text(
+                        it,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                if (ui.ocupado) Text("Procesando apertura…", style = MaterialTheme.typography.bodySmall)
+                AccionFaena(
+                    texto = if (editandoResumen) "Guardar cambios" else if (ui.checklist == null) "Continuar al Checklist" else "Revisar checklist",
+                    onClick = {
+                        focusManager.clearFocus()
+                        onContinuar()
+                    },
+                    enabled = !ui.ocupado && apertura.id.isNotBlank() && bloqueoEsfuerzo == null
+                )
+                bloqueoEsfuerzo?.let {
+                    TextButton(
                         onClick = {
                             focusManager.clearFocus()
                             onContinuar()
                         },
-                        enabled = !ui.ocupado && apertura.id.isNotBlank() && bloqueoEsfuerzo == null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = MaterialTheme.shapes.small
+                        enabled = !ui.ocupado
                     ) {
-                        Text(if (ui.checklist == null) "Continuar al Checklist" else "Revisar checklist")
+                        Text("Registrar intento bloqueado")
                     }
-                    bloqueoEsfuerzo?.let {
-                        TextButton(
-                            onClick = {
-                                focusManager.clearFocus()
-                                onContinuar()
-                            },
-                            enabled = !ui.ocupado
-                        ) {
-                            Text("Registrar intento bloqueado")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            focusManager.clearFocus()
-                            onGuardar()
-                        },
-                        enabled = !ui.ocupado && apertura.id.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = MaterialTheme.shapes.small
-                    ) { Text("Guardar Borrador") }
                 }
+                if (!editandoResumen) AccionBorradorFaena(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onGuardar()
+                    },
+                    enabled = !ui.ocupado && apertura.id.isNotBlank()
+                )
             }
         }
     ) { padding ->
@@ -275,14 +269,17 @@ fun AperturaFaenaScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ProgresoApertura()
-            AquaSectionCard(title = "Datos Operativos de Faena") {
+            AquaSectionCard(
+                title = "Datos Operativos de Faena",
+                subtitle = if (editandoResumen) "El centro y el buzo se conservan para mantener sus registros asociados." else null
+            ) {
                 AquaOptionPicker(
                     label = "Centro de Cultivo",
                     title = "Selecciona un centro",
                     value = apertura.centroCultivo,
                     placeholder = "Selecciona un centro",
                     modifier = Modifier.testTag("centro-selector"),
-                    enabled = !ui.ocupado,
+                    enabled = !ui.ocupado && !editandoResumen,
                     options = centrosIds.keys.toList(),
                     onSelected = { nombre ->
                         focusManager.clearFocus()
@@ -331,7 +328,7 @@ fun AperturaFaenaScreen(
             WeatherConditionsCard(
                 meteorologia = meteorologia.takeIf { it.centro == centroSeleccionado }
                     ?: MeteorologiaUi(centro = centroSeleccionado, cargando = centroSeleccionado != null),
-                onActualizar = onActualizarMeteorologia,
+                onActualizar = onActualizarMeteorologia.takeUnless { editandoResumen },
                 condicionesListas = apertura.condicionesListas,
                 onCondicionesListasChange = {
                     focusManager.clearFocus()
@@ -344,7 +341,7 @@ fun AperturaFaenaScreen(
                     value = apertura.buzoAsignado,
                     placeholder = "Selecciona un buzo",
                     modifier = Modifier.testTag("buzo-selector"),
-                    enabled = !ui.ocupado,
+                    enabled = !ui.ocupado && !editandoResumen,
                     options = buzosAsignados,
                     onSelected = { nombre ->
                         focusManager.clearFocus()
@@ -538,7 +535,7 @@ private fun ProgresoApertura() {
 @Composable
 private fun WeatherConditionsCard(
     meteorologia: MeteorologiaUi,
-    onActualizar: () -> Unit,
+    onActualizar: (() -> Unit)?,
     condicionesListas: Boolean,
     onCondicionesListasChange: (Boolean) -> Unit
 ) {
@@ -600,7 +597,7 @@ private fun WeatherConditionsCard(
                                 Text(if (mostrarDetalles) "Ocultar detalles" else "Ver detalles del modelo")
                             }
                         }
-                        TextButton(onClick = onActualizar) {
+                        if (onActualizar != null) TextButton(onClick = onActualizar) {
                             Text(if (datos != null) "Actualizar" else "Reintentar consulta")
                         }
                     }

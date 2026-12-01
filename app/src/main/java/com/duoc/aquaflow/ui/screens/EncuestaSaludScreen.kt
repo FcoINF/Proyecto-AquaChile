@@ -1,6 +1,7 @@
 package com.duoc.aquaflow.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +20,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,15 +31,12 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,7 +51,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,19 +62,25 @@ import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.model.EncuestaSalud
 import com.duoc.aquaflow.model.NivelSalud
 import com.duoc.aquaflow.model.PREGUNTAS_SALUD
+import com.duoc.aquaflow.ui.components.AccionBorradorFaena
+import com.duoc.aquaflow.ui.components.AccionFaena
 import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraFaena
-import com.duoc.aquaflow.ui.components.CampoSalud
+import com.duoc.aquaflow.ui.components.PieAccionesFaena
+import com.duoc.aquaflow.ui.components.SemaforoSalud
 import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
 import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
 import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
+import com.duoc.aquaflow.ui.theme.AquaVerde
 import com.duoc.aquaflow.viewmodel.EncuestaSaludViewModel
 
 private val AzulAccion = AquaAzulAccion
 private val GrisFondo = AquaGrisSuave
+private val GrisInactivo = Color(0xFFF0F3F7)
 private val GrisTexto = AquaTextoSecundario
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,7 +93,8 @@ fun EncuestaSaludScreen(
     onGuardar: (EncuestaSalud) -> Unit,
     onGuardarBorrador: (EncuestaSalud) -> Unit,
     onVolver: () -> Unit,
-    centroCultivo: String = "Centro sin asignar"
+    centroCultivo: String = "Centro sin asignar",
+    editandoResumen: Boolean = false
 ) {
     val ui by vm.ui.collectAsState()
     val respondidas = PREGUNTAS_SALUD.count { ui.respuestas[it] != null }
@@ -102,23 +111,13 @@ fun EncuestaSaludScreen(
         },
         containerColor = GrisFondo,
         bottomBar = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Button(
-                    enabled = !ocupado && respondidas == PREGUNTAS_SALUD.size,
-                    onClick = { vm.guardar()?.let(onGuardar) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AzulAccion)
-                ) { Text("Continuar a AST", fontWeight = FontWeight.Bold) }
+            PieAccionesFaena {
                 if (respondidas < PREGUNTAS_SALUD.size) {
                     Text(
-                        "Responde las preguntas pendientes para continuar.",
+                        if (editandoResumen) "Responde las preguntas pendientes para guardar."
+                        else "Responde las preguntas pendientes para continuar.",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -131,14 +130,15 @@ fun EncuestaSaludScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                OutlinedButton(
+                AccionFaena(
+                    texto = if (editandoResumen) "Guardar cambios" else "Continuar a AST",
+                    enabled = !ocupado && respondidas == PREGUNTAS_SALUD.size,
+                    onClick = { vm.guardar()?.let(onGuardar) }
+                )
+                if (!editandoResumen) AccionBorradorFaena(
                     enabled = !ocupado,
-                    onClick = { onGuardarBorrador(vm.borrador()) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, AzulAccion),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AzulAccion)
-                ) { Text("Guardar Borrador") }
+                    onClick = { onGuardarBorrador(vm.borrador()) }
+                )
             }
         }
     ) { padding ->
@@ -155,35 +155,30 @@ fun EncuestaSaludScreen(
             ProgresoSalud()
             BuzoAsignadoCard(buzo)
 
-            AquaSectionCard(title = "Signos vitales", icon = Icons.Default.FavoriteBorder) {
-                MedicionSalud(
-                    valor = ui.sistolica.takeUnless { it == "0" }.orEmpty(),
-                    alCambiar = vm::cambiarSistolica,
-                    etiqueta = "Presión sistólica (mmHg)",
-                    nombreControl = "SISTÓLICA",
-                    rango = Reglas.RANGO_SISTOLICA,
-                    unidad = "mmHg",
-                    fueraDeRango = ui.sistolicaFuera
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = Color(0xFFEF476F), modifier = Modifier.size(18.dp))
+                Text("PRESIÓN ARTERIAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MedicionSaludCard(
+                    titulo = "SISTÓLICA", valor = ui.sistolica, unidad = "mmHg",
+                    rango = Reglas.RANGO_SISTOLICA, optimo = 90..119, normal = 120..139,
+                    modifier = Modifier.weight(1f),
+                    onCambiar = vm::cambiarSistolica
                 )
-                MedicionSalud(
-                    valor = ui.diastolica.takeUnless { it == "0" }.orEmpty(),
-                    alCambiar = vm::cambiarDiastolica,
-                    etiqueta = "Presión diastólica (mmHg)",
-                    nombreControl = "DIASTÓLICA",
-                    rango = Reglas.RANGO_DIASTOLICA,
-                    unidad = "mmHg",
-                    fueraDeRango = ui.diastolicaFuera
-                )
-                MedicionSalud(
-                    valor = ui.saturacion.takeUnless { it == "0" }.orEmpty(),
-                    alCambiar = vm::cambiarSaturacion,
-                    etiqueta = "Saturación de oxígeno (SpO₂ %)",
-                    nombreControl = "SPO2",
-                    rango = Reglas.RANGO_SATURACION,
-                    unidad = "%",
-                    fueraDeRango = ui.saturacionFuera
+                MedicionSaludCard(
+                    titulo = "DIASTÓLICA", valor = ui.diastolica, unidad = "mmHg",
+                    rango = Reglas.RANGO_DIASTOLICA, optimo = 60..79, normal = 80..89,
+                    modifier = Modifier.weight(1f),
+                    onCambiar = vm::cambiarDiastolica
                 )
             }
+            MedicionSaludCard(
+                titulo = "SPO2", valor = ui.saturacion, unidad = "%",
+                rango = Reglas.RANGO_SATURACION, optimo = 98..100, normal = 95..97,
+                saturacion = true,
+                onCambiar = vm::cambiarSaturacion
+            )
 
             EncuestaPreventivaCard(ui.respuestas, respondidas, vm::responderPregunta)
             ResultadoSaludCard(
@@ -260,39 +255,86 @@ private fun EtiquetaDatoBuzo(texto: String, fondo: Color, textoColor: Color, mod
     }
 }
 
+private enum class EstadoMedicion(val etiqueta: String, val fondo: Color, val texto: Color) {
+    PENDIENTE("PENDIENTE", GrisInactivo, GrisTexto),
+    REVISAR("REVISAR", Color(0xFFFFEBEE), AquaRojoEstado),
+    NORMAL("NORMAL", Color(0xFFE6F0FF), AzulAccion),
+    OPTIMO("ÓPTIMO", Color(0xFFE4FFF4), Color(0xFF047857))
+}
+
 @Composable
-private fun MedicionSalud(
+private fun MedicionSaludCard(
+    titulo: String,
     valor: String,
-    alCambiar: (String) -> Unit,
-    etiqueta: String,
-    nombreControl: String,
-    rango: IntRange,
     unidad: String,
-    fueraDeRango: Boolean
+    rango: IntRange,
+    optimo: IntRange,
+    normal: IntRange,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    saturacion: Boolean = false,
+    onCambiar: (String) -> Unit
 ) {
-    val numero = valor.toIntOrNull()
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        CampoSalud(
-            valor = valor,
-            alCambiar = alCambiar,
-            etiqueta = etiqueta,
-            rango = "${rango.first}–${rango.last} $unidad",
-            fueraDeRango = fueraDeRango,
-            textStyle = MaterialTheme.typography.headlineSmall
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(
-                enabled = numero != null && numero > rango.first,
-                onClick = { numero?.let { alCambiar((it - 1).toString()) } }
-            ) {
-                Icon(Icons.Default.Remove, contentDescription = "Disminuir $nombreControl")
+    val numero = valor.toIntOrNull() ?: 0
+    // Indicadores visuales de la encuesta académica.
+    val estado = when (numero) {
+        0 -> EstadoMedicion.PENDIENTE
+        in optimo -> EstadoMedicion.OPTIMO
+        in normal -> EstadoMedicion.NORMAL
+        else -> EstadoMedicion.REVISAR
+    }
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(1.dp),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(titulo, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF334155), fontSize = 9.sp)
+                Surface(color = estado.fondo, shape = RoundedCornerShape(4.dp)) {
+                    Text(estado.etiqueta, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = estado.texto, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, fontSize = 7.sp)
+                }
             }
-            IconButton(
-                enabled = numero == null || numero < rango.last,
-                onClick = { alCambiar((numero?.plus(1) ?: rango.first).toString()) }
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Aumentar $nombreControl")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
+                BasicTextField(
+                    value = valor,
+                    onValueChange = onCambiar,
+                    modifier = Modifier.width(66.dp),
+                    textStyle = TextStyle(
+                        color = Color(0xFF1E293B),
+                        fontSize = if (saturacion) 25.sp else 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    ),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(unidad.uppercase(), modifier = Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = GrisTexto, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             }
+            Text("${rango.first}-${rango.last} $unidad", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall, color = GrisTexto, fontSize = 8.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotonMedicion(Icons.Default.Remove, "Disminuir $titulo", Modifier.weight(1f), enabled = numero > rango.first) {
+                    onCambiar((numero - 1).toString())
+                }
+                BotonMedicion(Icons.Default.Add, "Aumentar $titulo", Modifier.weight(1f), enabled = numero < rango.last) {
+                    onCambiar((if (numero == 0) rango.first else numero + 1).toString())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonMedicion(icon: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        color = if (enabled) Color(0xFFF1F5F9) else Color(0xFFF7F8FA),
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, Color(0xFFE0E7EF))
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, contentDescription = descripcion, tint = if (enabled) Color(0xFF334155) else Color(0xFFB8C0CC), modifier = Modifier.size(17.dp))
         }
     }
 }
@@ -317,10 +359,10 @@ private fun EncuestaPreventivaCard(
                     modifier = Modifier.fillMaxWidth().selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RespuestaSalud("Sí", respuesta == true, Modifier.weight(1f).testTag("pregunta-$index-si")) {
+                    RespuestaSalud("Sí", respuesta == true, true, Modifier.weight(1f).testTag("pregunta-$index-si")) {
                         onResponder(pregunta, true)
                     }
-                    RespuestaSalud("No", respuesta == false, Modifier.weight(1f).testTag("pregunta-$index-no")) {
+                    RespuestaSalud("No", respuesta == false, false, Modifier.weight(1f).testTag("pregunta-$index-no")) {
                         onResponder(pregunta, false)
                     }
                 }
@@ -333,66 +375,50 @@ private fun EncuestaPreventivaCard(
 }
 
 @Composable
-private fun RespuestaSalud(texto: String, seleccionada: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val colores = MaterialTheme.colorScheme
-    val afirmativa = texto != "No"
-    val fondo = when {
-        !seleccionada -> colores.surfaceVariant
-        afirmativa -> colores.tertiaryContainer
-        else -> colores.primaryContainer
-    }
-    val contenido = when {
-        !seleccionada -> colores.onSurfaceVariant
-        afirmativa -> colores.onTertiaryContainer
-        else -> colores.onPrimaryContainer
-    }
+private fun RespuestaSalud(texto: String, seleccionada: Boolean, afirmativa: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colorActivo = if (afirmativa) AquaVerde else AquaRojoEstado
     Surface(
         modifier = modifier.heightIn(min = 48.dp).selectable(
             selected = seleccionada,
             onClick = onClick,
             role = Role.RadioButton
         ),
-        color = fondo,
-        contentColor = contenido,
-        border = BorderStroke(1.dp, if (seleccionada) colores.primary else colores.outlineVariant),
-        shape = MaterialTheme.shapes.small
+        color = if (seleccionada) colorActivo else GrisInactivo,
+        contentColor = if (seleccionada) Color.White else Color(0xFF475569),
+        shape = RoundedCornerShape(7.dp)
     ) {
-        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (afirmativa) Icons.Default.CheckCircle else Icons.Default.Cancel,
                 contentDescription = if (afirmativa) "Check positivo de Sí" else "X de No",
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(6.dp))
-            Text(texto, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(4.dp))
+            Text(texto, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
 private fun ResultadoSaludCard(nivel: NivelSalud?, alertas: Int, fueraDeRango: Boolean) {
-    val color = when (nivel) {
-        NivelSalud.NORMAL -> MaterialTheme.colorScheme.onTertiaryContainer
-        NivelSalud.ATENCION -> AquaAmbarEstado
-        NivelSalud.CRITICO -> MaterialTheme.colorScheme.error
-        null -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    AquaSectionCard(title = "Resultado de la evaluación", icon = Icons.Default.FavoriteBorder) {
+    AquaSectionCard(title = "Resultado de la evaluación", icon = Icons.Default.FavoriteBorder, centered = true) {
         Column(
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(nivel?.texto ?: "Evaluación pendiente", color = color, style = MaterialTheme.typography.titleLarge)
+            SemaforoSalud(nivel, texto = nivel?.texto ?: "Evaluación pendiente")
             if (fueraDeRango) {
-                Text("Revisa las mediciones marcadas.", color = MaterialTheme.colorScheme.error)
+                Text("Revisa las mediciones marcadas.", color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             } else if (nivel == null) {
-                Text("Completa los signos vitales y responde todas las preguntas.")
+                Text("Completa los signos vitales y responde todas las preguntas.", textAlign = TextAlign.Center)
             }
             if (alertas > 0) {
                 Text(
                     if (alertas == 1) "1 respuesta con alerta" else "$alertas respuestas con alerta",
                     color = AquaAmbarEstado,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
                 )
             }
         }

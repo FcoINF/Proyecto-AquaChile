@@ -19,10 +19,15 @@ interface PreChequeoDao {
     suspend fun guardar(apertura: AperturaEntity)
 
     @Transaction
-    suspend fun guardarBorrador(nueva: AperturaEntity) {
+    suspend fun guardarBorrador(nueva: AperturaEntity, editarDesdeResumen: Boolean = false) {
         val previa = buscar(nueva.id)
         check(previa?.decisionJson == null) { "La faena ya fue decidida; consulta su historial." }
-        guardar(if (previa != null && previa.mismosDatosQue(nueva)) nueva.copy(
+        if (editarDesdeResumen) {
+            check(previa != null && previa.centroId == nueva.centroId && previa.buzoId == nueva.buzoId) {
+                "El centro o el buzo cambiaron. Vuelve a abrir el resumen."
+            }
+        }
+        guardar(if (previa != null && (editarDesdeResumen || previa.mismosDatosQue(nueva))) nueva.copy(
             checklistJson = previa.checklistJson, astJson = previa.astJson,
             encuestaJson = previa.encuestaJson, tareasJson = previa.tareasJson,
             intentosBloqueadosJson = previa.intentosBloqueadosJson, planInmersionJson = previa.planInmersionJson

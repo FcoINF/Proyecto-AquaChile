@@ -1,6 +1,7 @@
 package com.duoc.aquaflow
 
 import com.duoc.aquaflow.data.local.AperturaEntity
+import com.duoc.aquaflow.data.local.CierreDelBuzo
 import com.duoc.aquaflow.data.local.PreChequeoDao
 import com.duoc.aquaflow.data.repository.RegistroFaena
 import com.duoc.aquaflow.model.ChecklistFaena
@@ -17,6 +18,7 @@ class DaoMemoria : PreChequeoDao {
     val filas = MutableStateFlow<Map<String, AperturaEntity>>(emptyMap())
 
     override suspend fun guardar(apertura: AperturaEntity) = filas.update { it + (apertura.id to apertura) }
+    override suspend fun eliminarApertura(id: String) = filas.update { it - id }
     override suspend fun buscar(id: String) = filas.value[id]
     override suspend fun ultimaApertura(supervisor: String) =
         filas.value.values.filter { it.supervisorACargo == supervisor }.maxByOrNull { it.actualizadoEn }
@@ -29,6 +31,12 @@ class DaoMemoria : PreChequeoDao {
     override fun observarApertura(id: String, supervisor: String?): Flow<AperturaEntity?> = filas.map { m ->
         m[id]?.takeIf { supervisor == null || it.supervisorACargo == supervisor }
     }
+
+    override fun observarCierresDelBuzo(buzo: String, supervisor: String, actual: String): Flow<List<CierreDelBuzo>> =
+        filas.map { filas ->
+            filas.values.filter { it.buzoId == buzo && it.supervisorACargo == supervisor && it.id != actual }
+                .mapNotNull { fila -> fila.cierreJson?.let { CierreDelBuzo(fila.id, fila.centroCultivo, it) } }
+        }
 
     private fun cambiar(id: String, f: (AperturaEntity) -> AperturaEntity) =
         filas.update { m -> m[id]?.let { m + (id to f(it)) } ?: m }

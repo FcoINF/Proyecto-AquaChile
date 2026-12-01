@@ -34,7 +34,8 @@ fun ItemChecklist(
     item: ItemEquipamiento,
     fotoCapturada: Boolean = false,
     onEstadoCambiado: (EstadoEquipo) -> Unit,
-    onTomarFoto: (() -> Unit)? = null
+    onTomarFoto: (() -> Unit)? = null,
+    mostrarEstados: Boolean = true
 ) {
     val categoriaTexto = item.categoria.ifBlank {
         when (item.id) {
@@ -188,8 +189,7 @@ fun ItemChecklist(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Bottom Segmented Control for Estados
-            Box(
+            if (mostrarEstados) Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFF1F5F9), shape = RoundedCornerShape(12.dp))

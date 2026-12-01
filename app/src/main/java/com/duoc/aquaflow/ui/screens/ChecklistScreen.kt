@@ -3,7 +3,6 @@ package com.duoc.aquaflow.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,8 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.aquaflow.data.local.EvidenciasFotos
 import com.duoc.aquaflow.domain.ReglasSecciones
@@ -31,6 +29,8 @@ import com.duoc.aquaflow.model.ChecklistFaena
 import com.duoc.aquaflow.model.EstadoEquipo
 import com.duoc.aquaflow.model.ItemEquipamiento
 import com.duoc.aquaflow.model.MetadatosFoto
+import com.duoc.aquaflow.ui.components.AccionBorradorFaena
+import com.duoc.aquaflow.ui.components.AccionFaena
 import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.EvidenciasGaleria
 import com.duoc.aquaflow.ui.components.Guardando
@@ -61,13 +61,15 @@ fun ChecklistScreen(
     supervisor: String = "",
     onBloqueo: ((String) -> Unit)? = null,
     mensaje: String? = null,
-    vm: ChecklistViewModel = viewModel(key = "checklist-$faenaId")
+    vm: ChecklistViewModel = viewModel(key = "checklist-$faenaId"),
+    editandoResumen: Boolean = false,
+    soloEvidencia: Boolean = false
 ) {
     val context = LocalContext.current
     var referencias by remember(context) { mutableStateOf(EvidenciasFotos.referencias(context)) }
     LaunchedEffect(faenaId, vm) {
         vm.cargar(faenaId, checklistInicial)
-        vm.aplicarReferencias(referencias)
+        if (!editandoResumen || soloEvidencia) vm.aplicarReferencias(referencias)
     }
     val ui by vm.ui.collectAsState()
 
@@ -147,7 +149,9 @@ fun ChecklistScreen(
             onGuardarBorrador(vm.borrador())
         },
         onVolver = onVolver,
-        centroCultivo = centroCultivo
+        centroCultivo = centroCultivo,
+        editandoResumen = editandoResumen,
+        soloEvidencia = soloEvidencia
     )
 }
 
@@ -173,8 +177,11 @@ fun ChecklistScreenContent(
     onElegirReferenciaEquipo: ((String) -> Unit)? = null,
     onVerReferencia: ((String) -> Unit)? = null,
     onBloqueo: ((String) -> Unit)? = null,
-    mensaje: String? = null
+    mensaje: String? = null,
+    editandoResumen: Boolean = false,
+    soloEvidencia: Boolean = false
 ) {
+    val editarFotos = !editandoResumen || soloEvidencia
     val lista = rememberLazyListState()
     val alcance = rememberCoroutineScope()
     val primerPendiente = items.indexOfFirst { equipo ->
@@ -186,7 +193,7 @@ fun ChecklistScreenContent(
     Scaffold(
         topBar = {
             BarraFaena(
-                titulo = "Checklist de equipos",
+                titulo = if (soloEvidencia) "Evidencia fotográfica" else "Checklist de equipos",
                 onVolver = onVolver,
                 subtitulo = centroCultivo.ifBlank { "Centro sin asignar" },
                 habilitada = !ocupado
@@ -226,7 +233,8 @@ fun ChecklistScreenContent(
                             item = item,
                             fotoCapturada = capturada,
                             onEstadoCambiado = { nuevoEstado -> onEstadoCambiado(item.id, nuevoEstado) },
-                            onTomarFoto = { onTomarFotoClick(item.id) }
+                            onTomarFoto = if (editarFotos && !ocupado) ({ onTomarFotoClick(item.id) }) else null,
+                            mostrarEstados = !soloEvidencia
                         )
                         val pendiente = when (item.estado) {
                             EstadoEquipo.PENDIENTE -> "Confirma el estado de este equipo."
@@ -241,7 +249,7 @@ fun ChecklistScreenContent(
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         }
-                        if (!capturada && onElegirReferenciaEquipo != null) {
+                        if (editarFotos && !capturada && onElegirReferenciaEquipo != null) {
                             val patron = referenciasPorEquipo[item.id]
                             Row {
                                 TextButton(onClick = { onElegirReferenciaEquipo(item.id) }, enabled = !ocupado) {
@@ -255,7 +263,7 @@ fun ChecklistScreenContent(
                     }
                 }
 
-                item {
+                if (editarFotos) item {
                     val nombresPorFoto = items.mapNotNull { item ->
                         fotosPorEquipo[item.id]?.let { referencia -> referencia to item.titulo }
                     }.toMap()
@@ -287,7 +295,9 @@ fun ChecklistScreenContent(
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
-            mensaje?.let { Text(it) }
+            mensaje?.let {
+                Text(it, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            }
             val bloqueados = items.filter { it.estado == EstadoEquipo.NO_CUMPLE }
             if (bloqueados.isNotEmpty()) {
                 val motivo = "Equipo crítico sin conformidad: ${bloqueados.joinToString { it.titulo }}."
@@ -301,41 +311,21 @@ fun ChecklistScreenContent(
                 }
             }
 
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!checklistCompletable && primerPendiente >= 0) {
                     TextButton(enabled = !ocupado, onClick = {
                         alcance.launch { lista.animateScrollToItem(primerPendiente + 2) }
                     }) { Text("Ir al primer equipo pendiente") }
                 }
-                Button(
+                AccionFaena(
+                    texto = if (editandoResumen) "Guardar cambios" else "Continuar a Salud",
                     enabled = !ocupado && checklistCompletable,
-                    onClick = onGuardarClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AquaAzulAccion)
-                ) {
-                    Text(
-                        text = "Continuar a Salud",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    )
-                }
-                OutlinedButton(
+                    onClick = onGuardarClick
+                )
+                if (!editandoResumen) AccionBorradorFaena(
                     enabled = !ocupado,
-                    onClick = onGuardarBorradorClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, AquaAzulAccion),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AquaAzulAccion)
-                ) {
-                    Text("Guardar Borrador")
-                }
+                    onClick = onGuardarBorradorClick
+                )
             }
         }
     }

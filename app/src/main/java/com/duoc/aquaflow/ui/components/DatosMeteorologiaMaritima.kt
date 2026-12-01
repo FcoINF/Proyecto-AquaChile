@@ -32,17 +32,26 @@ fun AlertasMeteorologicas(resumen: ResumenFaena, clima: CondicionesMaritimas?) {
 }
 
 @Composable
-fun DatosMeteorologiaMaritima(clima: CondicionesMaritimas) {
+fun DatosMeteorologiaMaritima(
+    clima: CondicionesMaritimas,
+    campo: @Composable (String, String) -> Unit = { etiqueta, valor ->
+        Text(
+            "$etiqueta: $valor",
+            style = if (etiqueta == "Hora del modelo" || etiqueta == "Consulta")
+                MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge
+        )
+    }
+) {
     val locale = Locale.forLanguageTag("es-CL")
     val formato = SimpleDateFormat("dd/MM/yyyy HH:mm z", locale)
     val numero = NumberFormat.getNumberInstance(locale)
     fun medida(valor: Double?, unidad: String) =
         valor?.let { "${numero.format(it)} $unidad" } ?: "Sin datos"
 
-    Text("Oleaje: ${medida(clima.alturaOla, "m")}")
-    Text("Período: ${medida(clima.periodoOla, "s")}")
-    Text("Dirección: ${medida(clima.direccionOla, "°")}")
-    Text("Temperatura superficial: ${medida(clima.temperaturaSuperficial, "°C")}")
-    Text("Hora del modelo: ${formato.format(Date(clima.horaModelo))}", style = MaterialTheme.typography.bodySmall)
-    Text("Consulta: ${formato.format(Date(clima.consultadaEn))}", style = MaterialTheme.typography.bodySmall)
+    campo("Oleaje", medida(clima.alturaOla, "m"))
+    campo("Período", medida(clima.periodoOla, "s"))
+    campo("Dirección", medida(clima.direccionOla, "°"))
+    campo("Temperatura superficial", medida(clima.temperaturaSuperficial, "°C"))
+    campo("Hora del modelo", formato.format(Date(clima.horaModelo)))
+    campo("Consulta", formato.format(Date(clima.consultadaEn)))
 }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 
 interface BorradoresApertura {
     suspend fun guardar(apertura: PreChequeo)
+    suspend fun actualizarAperturaDesdeResumen(apertura: PreChequeo) = guardar(apertura)
     suspend fun registrarBloqueo(apertura: PreChequeo, intento: IntentoBloqueado) = Unit
     suspend fun recuperar(supervisor: String): PreChequeo?
     suspend fun recuperarFaena(supervisor: String): FaenaGuardada? =
@@ -87,6 +88,10 @@ class PreChequeoRepository(private val dao: PreChequeoDao) :
         require(apertura.id.isNotBlank() && apertura.supervisorACargo.isNotBlank())
         val nueva = AperturaEntity.desde(apertura, System.currentTimeMillis())
         dao.guardarBorrador(nueva)
+    }
+
+    override suspend fun actualizarAperturaDesdeResumen(apertura: PreChequeo) {
+        dao.guardarBorrador(AperturaEntity.desde(apertura, System.currentTimeMillis()), editarDesdeResumen = true)
     }
 
     override suspend fun recuperar(supervisor: String): PreChequeo? =

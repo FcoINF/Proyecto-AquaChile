@@ -279,33 +279,60 @@ class FaenaViewModel(
         }
     }
 
-    fun registrarChecklist(checklist: ChecklistFaena, alGuardar: () -> Unit = {}): Boolean {
+    fun actualizarAperturaDesdeResumen(apertura: PreChequeo, alGuardar: () -> Unit) {
+        val estado = _ui.value
+        val anterior = estado.apertura
+        if (estado.ocupado || estado.decision != null || anterior.id.isBlank()) return
+        if (apertura.id != anterior.id || apertura.centroId != anterior.centroId || apertura.buzoId != anterior.buzoId) return
+        val nueva = apertura.copy(supervisorACargo = anterior.supervisorACargo)
+        val error = Reglas.errorApertura(nueva)
+        if (error != null) {
+            _ui.update { it.copy(error = error) }
+            return
+        }
+        _ui.update { it.copy(ocupado = true, error = null) }
+        viewModelScope.launch {
+            try {
+                if (persistenciaHabilitada) borradores.actualizarAperturaDesdeResumen(nueva)
+                _ui.update { it.copy(apertura = nueva, aperturaConfirmada = true, imcTexto = null) }
+                alGuardar()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(error = "No se pudo guardar la apertura. ${e.localizedMessage.orEmpty()}") }
+            } finally {
+                _ui.update { it.copy(ocupado = false) }
+            }
+        }
+    }
+
+    fun limpiarError() {
+        _ui.update { it.copy(error = null, mensaje = null) }
+    }
+
+    fun registrarChecklist(checklist: ChecklistFaena, desdeResumen: Boolean = false, alGuardar: () -> Unit = {}): Boolean {
         if (!puedeRegistrar()) return false
         val criticos = checklist.items.filter { it.estado == com.duoc.aquaflow.model.EstadoEquipo.NO_CUMPLE }
         if (criticos.isNotEmpty()) {
             registrarBloqueo("Continuar desde checklist", "Equipo crítico sin conformidad: ${criticos.joinToString { it.titulo }}.")
             return false
         }
-        _ui.update { it.copy(checklist = checklist) }
-        return persistir("el checklist", alGuardar) { r, id -> r.guardarChecklist(id, checklist) }
+        return registrarSeccion("el checklist", desdeResumen, alGuardar, { it.copy(checklist = checklist) }) { r, id -> r.guardarChecklist(id, checklist) }
     }
 
-    fun registrarEncuesta(encuesta: EncuestaSalud, alGuardar: () -> Unit = {}): Boolean {
+    fun registrarEncuesta(encuesta: EncuestaSalud, desdeResumen: Boolean = false, alGuardar: () -> Unit = {}): Boolean {
         if (!puedeRegistrar()) return false
-        _ui.update { it.copy(encuesta = encuesta) }
-        return persistir("la encuesta de salud", alGuardar) { r, id -> r.guardarEncuesta(id, encuesta) }
+        return registrarSeccion("la encuesta de salud", desdeResumen, alGuardar, { it.copy(encuesta = encuesta) }) { r, id -> r.guardarEncuesta(id, encuesta) }
     }
 
-    fun registrarAst(ast: FormularioAst, alGuardar: () -> Unit = {}): Boolean {
+    fun registrarAst(ast: FormularioAst, desdeResumen: Boolean = false, alGuardar: () -> Unit = {}): Boolean {
         if (!puedeRegistrar()) return false
-        _ui.update { it.copy(ast = ast) }
-        return persistir("el AST", alGuardar) { r, id -> r.guardarAst(id, ast) }
+        return registrarSeccion("el AST", desdeResumen, alGuardar, { it.copy(ast = ast) }) { r, id -> r.guardarAst(id, ast) }
     }
 
-    fun registrarTareas(tareas: com.duoc.aquaflow.model.ChecklistTareas, alGuardar: () -> Unit = {}): Boolean {
+    fun registrarTareas(tareas: com.duoc.aquaflow.model.ChecklistTareas, desdeResumen: Boolean = false, alGuardar: () -> Unit = {}): Boolean {
         if (!puedeRegistrar()) return false
-        _ui.update { it.copy(tareas = tareas) }
-        return persistir("el checklist de tareas", alGuardar) { r, id -> r.guardarTareas(id, tareas) }
+        return registrarSeccion("el checklist de tareas", desdeResumen, alGuardar, { it.copy(tareas = tareas) }) { r, id -> r.guardarTareas(id, tareas) }
     }
 
     fun guardarBorradorTareas(tareas: com.duoc.aquaflow.model.ChecklistTareas, alGuardar: () -> Unit = {}) {
@@ -341,6 +368,22 @@ class FaenaViewModel(
 
     // El flujo del supervisor registra antecedentes. Las decisiones se toman desde el detalle de jefatura.
     private fun puedeRegistrar() = _ui.value.aperturaConfirmada && !_ui.value.ocupado && _ui.value.decision == null
+
+    private fun registrarSeccion(
+        nombre: String,
+        desdeResumen: Boolean,
+        alGuardar: () -> Unit,
+        actualizar: (FaenaUiState) -> FaenaUiState,
+        guardar: suspend (RegistroFaena, String) -> Unit
+    ): Boolean {
+        if (!desdeResumen) _ui.update(actualizar)
+        return persistir(nombre, {
+            if (desdeResumen) {
+                _ui.update { actualizar(it).copy(revisionFormularios = it.revisionFormularios + 1) }
+            }
+            alGuardar()
+        }, guardar)
+    }
 
     private fun persistir(que: String, alGuardar: () -> Unit, accion: suspend (RegistroFaena, String) -> Unit): Boolean {
         if (!persistenciaHabilitada) {

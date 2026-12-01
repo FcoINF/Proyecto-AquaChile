@@ -20,6 +20,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
@@ -50,6 +52,8 @@ import com.duoc.aquaflow.ui.screens.DashboardScreen
 import com.duoc.aquaflow.ui.screens.EncuestaSaludScreen
 import com.duoc.aquaflow.ui.screens.LoginScreen
 import com.duoc.aquaflow.ui.screens.ResumenFaenaScreen
+import com.duoc.aquaflow.ui.screens.EditorResumenFaena
+import com.duoc.aquaflow.ui.screens.SeccionResumen
 import com.duoc.aquaflow.ui.screens.TareasScreen
 import com.duoc.aquaflow.ui.screens.historial.DetalleAperturaScreen
 import com.duoc.aquaflow.ui.screens.historial.AperturasRecibidasScreen
@@ -91,6 +95,7 @@ object Ruta {
     const val AST = "faena/ast"
     const val TAREAS = "faena/tareas"
     const val RESUMEN = "faena/resumen"
+    const val EDITAR_RESUMEN = "faena/resumen/editar"
 }
 
 @Composable
@@ -534,6 +539,27 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 )
             }
 
+            dialog(
+                route = "${Ruta.EDITAR_RESUMEN}/{seccion}",
+                arguments = listOf(navArgument("seccion") { type = NavType.StringType }),
+                dialogProperties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = false
+                )
+            ) { entrada ->
+                val graphEntry = remember(entrada) { nav.getBackStackEntry(Ruta.FAENA) }
+                val faena: FaenaViewModel = viewModel(viewModelStoreOwner = graphEntry, factory = faenaFactory)
+                val ui by faena.ui.collectAsState()
+                val nombreSeccion = entrada.arguments?.getString("seccion")
+                val seccion = SeccionResumen.entries.firstOrNull { it.name == nombreSeccion }
+                if (seccion != null && usuario?.rol == Rol.SUPERVISOR && ui.decision == null && ui.apertura.id.isNotBlank()) {
+                    EditorResumenFaena(seccion, faena) { nav.popBackStack() }
+                } else {
+                    LaunchedEffect(entrada) { nav.popBackStack() }
+                }
+            }
+
             composable(Ruta.RESUMEN) { entrada ->
                 val graphEntry = remember(entrada) { nav.getBackStackEntry(Ruta.FAENA) }
                 val faena: FaenaViewModel = viewModel(viewModelStoreOwner = graphEntry, factory = faenaFactory)
@@ -550,6 +576,10 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                         rol = actual.rol,
                         nombreUsuario = actual.nombre,
                         modoDemo = MODO_DEMO_SIN_PERSISTENCIA,
+                        ocupado = ui.ocupado,
+                        onEditar = if (actual.rol == Rol.SUPERVISOR) {
+                            { seccion -> nav.navigate("${Ruta.EDITAR_RESUMEN}/${seccion.name}") { launchSingleTop = true } }
+                        } else null,
                         onDecidir = {},
                         onVolver = { nav.popBackStack() },
                         textoFinalizar = if (sincronizacion == null) "Ir al inicio" else "Guardar para sincronizar",

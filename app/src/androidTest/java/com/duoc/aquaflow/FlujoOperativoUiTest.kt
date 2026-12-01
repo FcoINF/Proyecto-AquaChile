@@ -68,9 +68,10 @@ class FlujoOperativoUiTest {
             EncuestaSalud(120, 80, 98, emptyList(), NivelSalud.NORMAL),
             tareasCompletas()
         )
+        val vm = ResumenFaenaViewModel().apply { cambiarMotivo("Equipo crítico sin conformidad") }
         compose.setContent {
             AquaFlowTheme {
-                DetalleFaenaScreen(ResumenFaenaViewModel(), FaenaGuardada(resumen), Rol.JEFE, "jefe", {}, {}, {})
+                DetalleFaenaScreen(vm, FaenaGuardada(resumen), Rol.JEFE, "jefe", {}, {}, {})
             }
         }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Autorizar"))

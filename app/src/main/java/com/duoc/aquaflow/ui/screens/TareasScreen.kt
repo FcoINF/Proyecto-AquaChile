@@ -1,9 +1,11 @@
 package com.duoc.aquaflow.ui.screens
 
+import com.duoc.aquaflow.ui.components.AccionBorradorFaena
+import com.duoc.aquaflow.ui.components.AccionFaena
 import com.duoc.aquaflow.ui.components.BarraFaena
+import com.duoc.aquaflow.ui.components.PieAccionesFaena
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaGrisSuave
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,7 +37,8 @@ fun TareasScreen(
     onGuardar: (ChecklistTareas) -> Unit,
     onBorrador: (ChecklistTareas) -> Unit,
     onVolver: () -> Unit,
-    vm: TareasViewModel = viewModel(key = "tareas-$id")
+    vm: TareasViewModel = viewModel(key = "tareas-$id"),
+    editandoResumen: Boolean = false
 ) {
     LaunchedEffect(id, vm) { vm.cargar(inicial) }
     val items by vm.items.collectAsState()
@@ -52,26 +55,21 @@ fun TareasScreen(
             )
         },
         bottomBar = {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
+            PieAccionesFaena {
+                AccionFaena(
+                    texto = if (editandoResumen) "Guardar cambios" else "Guardar tareas y revisar",
                     onClick = {
                         val tareas = vm.validar()
                         if (tareas == null) mostrarErrores = true
                         else onGuardar(tareas)
                     },
-                    enabled = !ocupado,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AzulTareas)
-                ) { Text("Guardar tareas y revisar") }
-                OutlinedButton(
+                    enabled = !ocupado
+                )
+                if (!editandoResumen) AccionBorradorFaena(
+                    texto = "Guardar borrador",
                     onClick = { onBorrador(vm.borrador()) },
-                    enabled = !ocupado,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    border = BorderStroke(1.dp, AzulTareas)
-                ) { Text("Guardar borrador") }
+                    enabled = !ocupado
+                )
             }
         }
     ) { padding ->

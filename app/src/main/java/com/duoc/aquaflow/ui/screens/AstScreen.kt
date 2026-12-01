@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -23,16 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -50,12 +45,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duoc.aquaflow.model.FormularioAst
 import com.duoc.aquaflow.model.PREGUNTAS_AST
 import com.duoc.aquaflow.model.TIPOLOGIAS_AST
+import com.duoc.aquaflow.ui.components.AccionBorradorFaena
+import com.duoc.aquaflow.ui.components.AccionFaena
+import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraFaena
+import com.duoc.aquaflow.ui.components.PieAccionesFaena
+import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
 import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
@@ -77,7 +78,8 @@ fun AstScreen(
     onGuardarBorrador: (FormularioAst) -> Unit,
     onVolver: () -> Unit,
     onBloqueo: ((String) -> Unit)? = null,
-    mensaje: String? = null
+    mensaje: String? = null,
+    editandoResumen: Boolean = false
 ) {
     val ui by vm.ui.collectAsState()
     val alcance = rememberCoroutineScope()
@@ -101,14 +103,9 @@ fun AstScreen(
         },
         containerColor = FondoAst,
         bottomBar = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 40.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Button(
+            PieAccionesFaena {
+                AccionFaena(
+                    texto = if (editandoResumen) "Guardar cambios" else "Finalizar Checklist",
                     enabled = !ocupado,
                     onClick = {
                         val bloqueos = com.duoc.aquaflow.domain.ReglasAst.condicionesCriticasIncumplidas(ui.respuestas)
@@ -121,19 +118,12 @@ fun AstScreen(
                                 else primeraPreguntaInvalida?.let { focosPreguntas[it] }
                             if (destino != null) alcance.launch { destino.bringIntoView() }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AzulAst)
-                ) { Text("Finalizar Checklist", fontWeight = FontWeight.Bold) }
-                OutlinedButton(
+                    }
+                )
+                if (!editandoResumen) AccionBorradorFaena(
                     enabled = !ocupado,
-                    onClick = { onGuardarBorrador(vm.borrador()) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, AzulAst),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AzulAst)
-                ) { Text("Guardar Borrador") }
+                    onClick = { onGuardarBorrador(vm.borrador()) }
+                )
             }
         }
     ) { padding ->
@@ -144,7 +134,7 @@ fun AstScreen(
                 .consumeWindowInsets(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 19.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ProgresoAst()
@@ -233,8 +223,14 @@ fun AstScreen(
                 }
             }
 
-            ui.resultado?.let { com.duoc.aquaflow.ui.components.SemaforoAst(it) }
-            mensaje?.let { Text(it) }
+            ui.resultado?.let {
+                AquaSectionCard(title = "Resultado del AST", centered = true) {
+                    SemaforoAst(it)
+                }
+            }
+            mensaje?.let {
+                Text(it, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            }
             Spacer(Modifier.height(1.dp))
         }
     }

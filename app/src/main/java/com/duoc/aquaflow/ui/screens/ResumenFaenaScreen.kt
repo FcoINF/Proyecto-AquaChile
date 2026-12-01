@@ -1,6 +1,5 @@
 package com.duoc.aquaflow.ui.screens
 
-import com.duoc.aquaflow.ui.components.ListadoTareas
 import com.duoc.aquaflow.ui.components.BarraFaena
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Info
@@ -48,8 +47,8 @@ import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.fotosAsociadasPorEquipo
 import com.duoc.aquaflow.ui.components.AlertasMeteorologicas
 import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.CampoResumen
 import com.duoc.aquaflow.ui.components.DatosMediciones
-import com.duoc.aquaflow.ui.components.ListadoTareas
 import com.duoc.aquaflow.ui.components.DatosMeteorologiaMaritima
 import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.components.SemaforoFaena
@@ -76,12 +75,16 @@ fun ResumenFaenaScreen(
     cierre: com.duoc.aquaflow.model.RegistroCierre? = null,
     onCerrar: ((com.duoc.aquaflow.model.RegistroCierre) -> Unit)? = null,
     ocupado: Boolean = false,
-    errorExterno: String? = null
+    errorExterno: String? = null,
+    onEditar: ((SeccionResumen) -> Unit)? = null
 ) {
     val ui by vm.ui.collectAsState()
     val resultado = ReglasDecision.resultado(resumen)
     val faltantes = ReglasDecision.faltantes(resumen, exigirRiesgos = decision == null)
     val apertura = resumen.apertura
+    val editar = onEditar.takeIf { rol == Rol.SUPERVISOR && decision == null && !ocupado && !ui.enviando }
+    fun accion(seccion: SeccionResumen): (() -> Unit)? =
+        editar?.let { callback -> { callback(seccion) } }
     val estados = ReglasSecciones.estados(resumen, exigirRiesgos = decision == null)
 
     com.duoc.aquaflow.ui.components.Guardando(ocupado || ui.enviando)
@@ -115,7 +118,7 @@ fun ResumenFaenaScreen(
             }
             if (evaluacion.motivos.isNotEmpty()) {
                 AquaSectionCard(title = "Motivos de revisión", icon = Icons.Default.Info, collapsible = true) {
-                    evaluacion.motivos.forEach { Text(it) }
+                    evaluacion.motivos.forEach { CampoResumen("Observación", it) }
                 }
             }
             if (faltantes.isNotEmpty()) {
@@ -130,80 +133,102 @@ fun ResumenFaenaScreen(
             AquaSectionCard(title = "Pronóstico marítimo", subtitle = "Open-Meteo · Consulta registrada en la apertura", icon = Icons.Default.Waves) {
                 val clima = apertura.meteorologia
                 AlertasMeteorologicas(resumen, clima)
-                if (clima != null) DatosMeteorologiaMaritima(clima)
-                else Text("No hay una consulta meteorológica guardada.")
-                Text("Contrasta el pronóstico con la verificación en terreno.", style = MaterialTheme.typography.bodySmall)
+                if (clima != null) DatosMeteorologiaMaritima(clima) { etiqueta, valor -> CampoResumen(etiqueta, valor) }
+                else CampoResumen("Consulta", "Sin pronóstico guardado")
+                CampoResumen("Verificación en terreno", "Contrasta el pronóstico con las condiciones observadas.")
             }
 
-            AquaSectionCard(title = "Apertura", subtitle = estados.getValue("Apertura").texto, icon = Icons.Default.Work, collapsible = true) {
-                Text(apertura.centroCultivo.ifBlank { "Centro sin definir" })
-                Text("${apertura.fecha} ${apertura.hora}".trim())
-                Text("Buzo: ${apertura.buzoAsignado.ifBlank { "sin asignar" }}")
-                Text("Supervisor: ${apertura.supervisorACargo.ifBlank { "sin asignar" }}")
+            AquaSectionCard(title = "Apertura", subtitle = estados.getValue("Apertura").texto, icon = Icons.Default.Work, collapsible = true, onEdit = accion(SeccionResumen.APERTURA)) {
+                CampoResumen("Centro de cultivo", apertura.centroCultivo)
+                CampoResumen("Fecha", apertura.fecha)
+                CampoResumen("Hora", apertura.hora)
+                CampoResumen("Buzo", apertura.buzoAsignado)
+                CampoResumen("Supervisor", apertura.supervisorACargo)
             }
 
-            AquaSectionCard(title = "Checklist de equipos", subtitle = estados.getValue("Checklist").texto, icon = Icons.Default.Inventory2, collapsible = true) {
+            AquaSectionCard(title = "Checklist de equipos", subtitle = estados.getValue("Checklist").texto, icon = Icons.Default.Inventory2, collapsible = true, onEdit = accion(SeccionResumen.EQUIPOS)) {
                 val items = resumen.checklist?.items.orEmpty()
                 if (resumen.checklist != null && items.isEmpty()) Text("Sin equipos registrados")
                 items.forEach {
-                    Text("${it.titulo} · ${it.estado.texto()}")
-                    if (it.notas.isNotBlank()) Text("Nota · ${it.notas}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            resumen.checklist?.takeIf { it.fotosEvidencia.isNotEmpty() }?.let {
-                AquaSectionCard(
-                    title = "Evidencia fotográfica",
-                    subtitle = "${it.fotosEvidencia.size} fotos registradas",
-                    icon = Icons.Default.PhotoLibrary,
-                    collapsible = true
-                ) {
-                    val asociaciones = it.fotosAsociadasPorEquipo()
-                    val nombresPorFoto = it.items.mapNotNull { item ->
-                        asociaciones[item.id]?.let { referencia -> referencia to item.titulo }
-                    }.toMap()
-                    val categoriasPorFoto = it.items.mapNotNull { item ->
-                        asociaciones[item.id]?.let { referencia -> referencia to item.categoria }
-                    }.toMap()
-                    com.duoc.aquaflow.ui.components.EvidenciasGaleria(
-                        fotos = it.fotosEvidencia,
-                        nombresPorFoto = nombresPorFoto,
-                        categoriasPorFoto = categoriasPorFoto,
-                        metadatos = it.metadatosPorFoto
+                    CampoResumen(
+                        etiqueta = it.titulo,
+                        valor = listOf(it.estado.texto(), it.notas).filter { dato -> dato.isNotBlank() }.joinToString("\n")
                     )
                 }
             }
 
-            AquaSectionCard(title = "AST", subtitle = estados.getValue("AST").texto, icon = Icons.AutoMirrored.Filled.Assignment, collapsible = true) {
+            val checklist = resumen.checklist
+            if (editar != null || checklist?.fotosEvidencia?.isNotEmpty() == true) {
+                AquaSectionCard(
+                    title = "Evidencia fotográfica",
+                    subtitle = "${checklist?.fotosEvidencia?.size ?: 0} fotos registradas",
+                    icon = Icons.Default.PhotoLibrary,
+                    collapsible = true,
+                    onEdit = accion(SeccionResumen.EVIDENCIA)
+                ) {
+                    if (checklist == null || checklist.fotosEvidencia.isEmpty()) {
+                        Text("Sin fotos registradas", style = MaterialTheme.typography.bodyMedium)
+                        return@AquaSectionCard
+                    }
+                    val asociaciones = checklist.fotosAsociadasPorEquipo()
+                    val nombresPorFoto = checklist.items.mapNotNull { item ->
+                        asociaciones[item.id]?.let { referencia -> referencia to item.titulo }
+                    }.toMap()
+                    val categoriasPorFoto = checklist.items.mapNotNull { item ->
+                        asociaciones[item.id]?.let { referencia -> referencia to item.categoria }
+                    }.toMap()
+                    com.duoc.aquaflow.ui.components.EvidenciasGaleria(
+                        fotos = checklist.fotosEvidencia,
+                        nombresPorFoto = nombresPorFoto,
+                        categoriasPorFoto = categoriasPorFoto,
+                        metadatos = checklist.metadatosPorFoto
+                    )
+                }
+            }
+
+            AquaSectionCard(title = "AST", subtitle = estados.getValue("AST").texto, icon = Icons.AutoMirrored.Filled.Assignment, collapsible = true, onEdit = accion(SeccionResumen.AST)) {
                 val ast = resumen.ast
                 if (ast != null) {
-                    Text(ast.tipologia)
-                    Text("Pasos: ${ast.pasos.size} · Riesgos críticos: ${ast.pasos.count { it.critico }}")
-                    if (ast.requiereNuevoAst) Text("Requiere un nuevo AST")
+                    CampoResumen("Tipología", ast.tipologia)
+                    CampoResumen("Pasos", ast.pasos.size.toString())
+                    CampoResumen("Riesgos críticos", ast.pasos.count { it.critico }.toString())
+                    if (ast.requiereNuevoAst) CampoResumen("Revisión del AST", "Requiere un nuevo AST")
                     if (estados.getValue("AST") == EstadoSeccion.COMPLETA) SemaforoAst(ast.resultado)
                 }
             }
 
-            AquaSectionCard(title = "Salud", subtitle = estados.getValue("Encuesta de salud").texto, icon = Icons.Default.FavoriteBorder, collapsible = true) {
+            AquaSectionCard(title = "Salud", subtitle = estados.getValue("Encuesta de salud").texto, icon = Icons.Default.FavoriteBorder, collapsible = true, onEdit = accion(SeccionResumen.SALUD)) {
                 val encuesta = resumen.encuesta
                 if (encuesta == null) {
                     Text("Sin mediciones registradas.")
                 } else {
                     if (encuesta.sistolica > 0 && encuesta.diastolica > 0) {
-                        Text("Presión arterial: ${encuesta.sistolica}/${encuesta.diastolica} mmHg")
+                        CampoResumen("Presión arterial", "${encuesta.sistolica}/${encuesta.diastolica} mmHg")
                     }
-                    if (encuesta.saturacion > 0) Text("Saturación: ${encuesta.saturacion} %")
+                    if (encuesta.saturacion > 0) CampoResumen("Saturación", "${encuesta.saturacion} %")
                     if (estados.getValue("Encuesta de salud") == EstadoSeccion.COMPLETA) {
                         SemaforoSalud(Reglas.nivelSalud(encuesta.sistolica, encuesta.diastolica, encuesta.saturacion, encuesta.alertasEncuesta.size))
                     }
                     encuesta.alertasEncuesta.forEach { pregunta ->
-                        Text("Alerta: $pregunta", color = MaterialTheme.colorScheme.error)
+                        CampoResumen("Respuesta con alerta", pregunta)
                     }
                 }
             }
 
-            AquaSectionCard(title = "Checklist de tareas", subtitle = estados.getValue("Checklist de tareas").texto, icon = Icons.Default.Checklist, collapsible = true) {
-                ListadoTareas(resumen.tareas?.items.orEmpty())
+            AquaSectionCard(title = "Checklist de tareas", subtitle = estados.getValue("Checklist de tareas").texto, icon = Icons.Default.Checklist, collapsible = true, onEdit = accion(SeccionResumen.TAREAS)) {
+                val tareas = resumen.tareas?.items.orEmpty()
+                if (tareas.isEmpty()) Text("Sin tareas registradas")
+                tareas.forEachIndexed { indice, tarea ->
+                    val estado = if (tarea.verificada) "Verificada" else "Pendiente de verificación"
+                    val riesgos = tarea.riesgos?.takeIf { it.isNotBlank() }
+                    CampoResumen(
+                        etiqueta = "Tarea ${indice + 1} · $estado",
+                        valor = listOfNotNull(
+                            tarea.descripcion.ifBlank { "Tarea sin descripción" },
+                            riesgos?.let { "Riesgos asociados: $it" }
+                        ).joinToString("\n")
+                    )
+                }
             }
 
             errorExterno?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -212,8 +237,8 @@ fun ResumenFaenaScreen(
                 when {
                     // Ya decidida: se muestra el registro y se cierra el formulario
                     decision != null -> {
-                        Text("${decision.decision.texto} por ${decision.decididoPor}")
-                        if (decision.motivo.isNotEmpty()) Text("Motivo: ${decision.motivo}")
+                        CampoResumen(decision.decision.texto, decision.decididoPor)
+                        if (decision.motivo.isNotEmpty()) CampoResumen("Motivo", decision.motivo)
                         Button(onClick = onFinalizar, enabled = !ui.enviando, modifier = Modifier.fillMaxWidth()) { Text(textoFinalizar) }
                     }
                     // El supervisor no decide: su parte termina aquí, con la faena guardada para la jefatura
@@ -252,12 +277,12 @@ fun ResumenFaenaScreen(
             }
             if (cierre != null) {
                 AquaSectionCard(title = "Faena cerrada", icon = Icons.AutoMirrored.Filled.FactCheck, collapsible = true) {
-                    Text("Tiempo de inmersión: ${cierre.duracionMinutos} minutos")
+                    CampoResumen("Tiempo de inmersión", "${cierre.duracionMinutos} minutos")
                     cierre.mediciones?.let { DatosMediciones(it) }
-                    Text("Observaciones: ${cierre.observaciones}")
-                    Text("Revisión de salida: ${if (cierre.revisionSalida) "realizada" else "pendiente"}")
+                    CampoResumen("Observaciones", cierre.observaciones)
+                    CampoResumen("Revisión de salida", if (cierre.revisionSalida) "Realizada" else "Pendiente")
                     Text("Cerrada por ${cierre.cerradoPor}")
-                    Text(java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(cierre.cerradoEn)))
+                    CampoResumen("Fecha de cierre", java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(cierre.cerradoEn)))
                 }
             }
 
