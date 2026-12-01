@@ -1,12 +1,12 @@
 package com.duoc.aquaflow.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 // Paleta fija del MVP: no depende del fondo de pantalla del teléfono.
@@ -28,11 +28,11 @@ private val AquaFlowColors = lightColorScheme(
     surface = AquaBlanco,
     onSurface = AquaAzul,
     surfaceVariant = Color(0xFFEAF0F4),
-    onSurfaceVariant = Color(0xFF5B6D79),
+    onSurfaceVariant = AquaTextoSecundario,
     surfaceTint = AquaAzulAccion,
     outline = Color(0xFF8A9AA5),
     outlineVariant = Color(0xFFDCE4E9),
-    error = Color(0xFFBA1A1A),
+    error = AquaRojoEstado,
     onError = AquaBlanco,
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),

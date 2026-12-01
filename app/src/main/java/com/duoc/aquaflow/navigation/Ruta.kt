@@ -1,12 +1,17 @@
 package com.duoc.aquaflow.navigation
 
 import android.net.Uri
+import android.content.Context
 import com.duoc.aquaflow.model.Rol
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -15,6 +20,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
@@ -28,9 +35,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.duoc.aquaflow.data.repository.PreChequeoRepository
 import com.duoc.aquaflow.model.ResumenFaena
+import com.duoc.aquaflow.model.FamiliaTablas
+import com.duoc.aquaflow.model.InmersionAnterior
+import com.duoc.aquaflow.model.PreChequeo
+import com.duoc.aquaflow.model.Usuario
 import com.duoc.aquaflow.model.CENTROS_MARITIMOS
 import com.duoc.aquaflow.ui.navigation.Tab
 import com.duoc.aquaflow.ui.components.deseleccionarAlTocarODeslizar
+import com.duoc.aquaflow.ui.components.ConsultaDescompresionDialog
 import com.duoc.aquaflow.ui.navigation.tabsPara
 import com.duoc.aquaflow.ui.screens.AperturaFaenaScreen
 import com.duoc.aquaflow.ui.screens.AstScreen
@@ -40,6 +52,8 @@ import com.duoc.aquaflow.ui.screens.DashboardScreen
 import com.duoc.aquaflow.ui.screens.EncuestaSaludScreen
 import com.duoc.aquaflow.ui.screens.LoginScreen
 import com.duoc.aquaflow.ui.screens.ResumenFaenaScreen
+import com.duoc.aquaflow.ui.screens.EditorResumenFaena
+import com.duoc.aquaflow.ui.screens.SeccionResumen
 import com.duoc.aquaflow.ui.screens.TareasScreen
 import com.duoc.aquaflow.ui.screens.historial.DetalleAperturaScreen
 import com.duoc.aquaflow.ui.screens.historial.AperturasRecibidasScreen
@@ -62,6 +76,7 @@ import com.duoc.aquaflow.data.remote.PronosticoApi
 import com.duoc.aquaflow.data.repository.MeteorologiaRepository
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.viewmodel.SesionViewModel
+import kotlinx.coroutines.CancellationException
 
 private const val MODO_DEMO_SIN_PERSISTENCIA = false
 
@@ -80,6 +95,7 @@ object Ruta {
     const val AST = "faena/ast"
     const val TAREAS = "faena/tareas"
     const val RESUMEN = "faena/resumen"
+    const val EDITAR_RESUMEN = "faena/resumen/editar"
 }
 
 @Composable
@@ -228,7 +244,7 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
         }
 
         composable(Ruta.BORRADORES) {
-            usuario?.let { actual ->
+            usuario?.takeIf { it.rol == Rol.SUPERVISOR }?.let { actual ->
                 val factory = remember(repository, actual) {
                     viewModelFactory { initializer { DashboardViewModel(repository, actual) } }
                 }
@@ -241,11 +257,10 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                     error = state.error,
                     onReintentar = vm::reintentar,
                     onEditarBorrador = { id ->
-                        if (actual.rol == Rol.SUPERVISOR) {
-                            if (servidor == null) nav.navigate("faena?aperturaId=${Uri.encode(id)}")
-                            else nav.navigate("historial/${Uri.encode(id)}")
-                        }
+                        if (servidor == null) nav.navigate("faena?aperturaId=${Uri.encode(id)}")
+                        else nav.navigate("historial/${Uri.encode(id)}")
                     },
+                    onEliminarBorrador = { repository.eliminarBorrador(it, actual) },
                     onVolver = { nav.popBackStack() }
                 )
             }
@@ -289,6 +304,13 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 }
                 val vm: DetalleAperturaViewModel = viewModel(factory = factory)
                 val state by vm.state.collectAsState()
+                val preferenciasTablas = remember(context) {
+                    context.getSharedPreferences("plan_inmersion", Context.MODE_PRIVATE)
+                }
+                var familiaTablas by remember(preferenciasTablas, actual.nombre) {
+                    val nombre = preferenciasTablas.getString(actual.nombre, null)
+                    mutableStateOf(FamiliaTablas.entries.find { it.name == nombre })
+                }
                 val faenaGuardada = state.faena
                 val envio = envios.firstOrNull { it.faena == id }
                 LaunchedEffect(envio?.estado) {
@@ -331,7 +353,18 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                                 nav.navigate("faena?aperturaId=${Uri.encode(id)}")
                             } } }
                         } else null,
-                        onRevisarAlerta = if (actual.rol == Rol.JEFE) servidor?.let { vm::revisarAlerta } else null
+                        onRevisarAlerta = if (actual.rol == Rol.JEFE) servidor?.let { vm::revisarAlerta } else null,
+                        familiaTablas = familiaTablas,
+                        consultaDescompresion = { cerrar ->
+                            ConsultaDescompresion(
+                                apertura, actual, repository, servidor, familiaTablas,
+                                onCambiarFamilia = { seleccion ->
+                                    familiaTablas = seleccion
+                                    preferenciasTablas.edit().putString(actual.nombre, seleccion.name).apply()
+                                },
+                                onCerrar = cerrar
+                            )
+                        }
                     )
                 } else {
                     DetalleAperturaScreen(state, onVolver = { nav.popBackStack() }, onReintentar = vm::reintentar)
@@ -408,6 +441,8 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                     vm = checklistVm,
                     centroCultivo = ui.apertura.centroCultivo,
                     supervisor = ui.apertura.supervisorACargo,
+                    buzoTitular = ui.apertura.buzoAsignado,
+                    buzoReserva = ui.apertura.buzoEmergencia,
                     mensaje = ui.mensaje,
                     onBloqueo = { faena.registrarBloqueo("Continuar desde checklist", it) },
                     onGuardar = { checklist ->
@@ -433,9 +468,19 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 LaunchedEffect(saludVm, ui.encuesta) {
                     ui.encuesta?.let(saludVm::cargar)
                 }
+                val reserva = ui.apertura.buzoEmergencia
+                val saludReservaVm: EncuestaSaludViewModel? = if (reserva != null) viewModel(
+                    viewModelStoreOwner = graphEntry,
+                    key = "salud-reserva-${ui.apertura.id}-${ui.revisionFormularios}-${reserva.id}"
+                ) else null
+                LaunchedEffect(saludReservaVm, ui.encuesta) {
+                    ui.encuesta?.delBuzoReserva(reserva?.id)?.let { saludReservaVm?.cargar(it) }
+                }
 
                 EncuestaSaludScreen(
                     vm = saludVm,
+                    vmReserva = saludReservaVm,
+                    buzoReserva = reserva,
                     ocupado = ui.ocupado, errorExterno = ui.error,
                     buzo = ui.apertura.buzoAsignado.ifBlank { "Buzo por asignar" },
                     centroCultivo = ui.apertura.centroCultivo,
@@ -506,13 +551,34 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 )
             }
 
+            dialog(
+                route = "${Ruta.EDITAR_RESUMEN}/{seccion}",
+                arguments = listOf(navArgument("seccion") { type = NavType.StringType }),
+                dialogProperties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = false
+                )
+            ) { entrada ->
+                val graphEntry = remember(entrada) { nav.getBackStackEntry(Ruta.FAENA) }
+                val faena: FaenaViewModel = viewModel(viewModelStoreOwner = graphEntry, factory = faenaFactory)
+                val ui by faena.ui.collectAsState()
+                val nombreSeccion = entrada.arguments?.getString("seccion")
+                val seccion = SeccionResumen.entries.firstOrNull { it.name == nombreSeccion }
+                if (seccion != null && usuario?.rol == Rol.SUPERVISOR && ui.decision == null && ui.apertura.id.isNotBlank()) {
+                    EditorResumenFaena(seccion, faena) { nav.popBackStack() }
+                } else {
+                    LaunchedEffect(entrada) { nav.popBackStack() }
+                }
+            }
+
             composable(Ruta.RESUMEN) { entrada ->
                 val graphEntry = remember(entrada) { nav.getBackStackEntry(Ruta.FAENA) }
                 val faena: FaenaViewModel = viewModel(viewModelStoreOwner = graphEntry, factory = faenaFactory)
                 val ui by faena.ui.collectAsState()
                 val actual = usuario
 
-                if (actual != null) {
+                if (actual != null && ui.apertura.id.isNotBlank()) {
                     val resumen = ResumenFaena(ui.apertura, ui.checklist, ui.ast, ui.encuesta, ui.tareas)
                     val vm: ResumenFaenaViewModel = viewModel()
                     ResumenFaenaScreen(
@@ -522,6 +588,10 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                         rol = actual.rol,
                         nombreUsuario = actual.nombre,
                         modoDemo = MODO_DEMO_SIN_PERSISTENCIA,
+                        ocupado = ui.ocupado,
+                        onEditar = if (actual.rol == Rol.SUPERVISOR) {
+                            { seccion -> nav.navigate("${Ruta.EDITAR_RESUMEN}/${seccion.name}") { launchSingleTop = true } }
+                        } else null,
                         onDecidir = {},
                         onVolver = { nav.popBackStack() },
                         textoFinalizar = if (sincronizacion == null) "Ir al inicio" else "Guardar para sincronizar",
@@ -538,5 +608,56 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConsultaDescompresion(
+    apertura: PreChequeo,
+    usuario: Usuario,
+    repositorio: PreChequeoRepository,
+    servidor: FaenasRemotas?,
+    familia: FamiliaTablas?,
+    onCambiarFamilia: (FamiliaTablas) -> Unit,
+    onCerrar: () -> Unit
+) {
+    key(apertura.id, apertura.buzoId, usuario.nombre) {
+        var recarga by remember { mutableIntStateOf(0) }
+        var remota by remember { mutableStateOf<InmersionAnterior?>(null) }
+        var consultando by remember { mutableStateOf(servidor != null) }
+        var errorHistorial by remember { mutableStateOf(false) }
+        val local by remember(repositorio) {
+            repositorio.observarUltimaInmersion(apertura, usuario)
+        }.collectAsState(initial = null)
+        LaunchedEffect(servidor, recarga) {
+            val servicio = servidor ?: return@LaunchedEffect
+            consultando = true
+            errorHistorial = false
+            try {
+                remota = servicio.ultimaInmersion(apertura)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                errorHistorial = true
+            } finally {
+                consultando = false
+            }
+        }
+        val estadoHistorial = when {
+            servidor == null -> "Historial de esta cuenta en el dispositivo."
+            consultando -> "Consultando los registros de esta cuenta en el servidor…"
+            errorHistorial -> "Servidor no disponible. Verifica si hay inmersiones en otras bitácoras."
+            else -> "Historial disponible para esta cuenta. Verifica si hay registros externos."
+        }
+        ConsultaDescompresionDialog(
+            familia = familia,
+            buzo = apertura.buzoAsignado,
+            anterior = listOfNotNull(local, remota).maxByOrNull { it.cierreRegistradoEn },
+            estadoHistorial = estadoHistorial,
+            consultando = consultando,
+            onActualizarHistorial = servidor?.let { { recarga++ } },
+            onCambiarFamilia = onCambiarFamilia,
+            onCerrar = onCerrar
+        )
     }
 }

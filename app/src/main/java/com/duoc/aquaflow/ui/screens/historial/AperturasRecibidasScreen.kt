@@ -7,19 +7,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.DatosMediciones
 import com.duoc.aquaflow.viewmodel.AperturasRecibidasUiState
 import java.text.DateFormat
@@ -38,14 +35,10 @@ fun AperturasRecibidasScreen(
     val registros = if (soloCierres) state.aperturas.filter { it.cierre != null }
         .sortedByDescending { it.cierre?.cerradoEn } else state.aperturas
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(if (soloCierres) "Cierres recibidos" else if (propias) "Mis expedientes en el servidor" else "Aperturas recibidas") },
-            navigationIcon = {
-                IconButton(onClick = onVolver) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                }
-            },
-            actions = {
+        BarraFaena(
+            titulo = if (soloCierres) "Cierres recibidos" else if (propias) "Mis expedientes en el servidor" else "Aperturas recibidas",
+            onVolver = onVolver,
+            acciones = {
                 TextButton(onClick = onActualizar, enabled = !state.cargando) { Text("Actualizar") }
             }
         )

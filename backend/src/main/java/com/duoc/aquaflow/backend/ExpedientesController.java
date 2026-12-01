@@ -109,7 +109,7 @@ class ExpedientesController {
 
     @PutMapping(value = "/evidencias/{equipo}/{tipo}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Supervisor propietario: cargar o sustituir una evidencia JPEG o PNG",
-            description = "La carga incrementa la versión del expediente y anula la comparación anterior del equipo.")
+            description = "La carga incrementa la versión del expediente. CAPTURA identifica al buzo técnico y RESERVA al buzo de reserva.")
     Expedientes.Foto subir(@PathVariable UUID id, @PathVariable Equipo equipo, @PathVariable TipoFoto tipo,
                            @RequestParam @Min(1) long version, @RequestPart MultipartFile archivo,
                            Authentication cuenta) throws IOException {

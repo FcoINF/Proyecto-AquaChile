@@ -6,9 +6,10 @@ import com.duoc.aquaflow.model.ResultadoFaena
 
 enum class CategoriaHistorial(val etiqueta: String) {
     TODAS("Todas"),
-    APROBADAS("Aprobadas"),
+    CERRADAS("Cerradas"),
+    POR_INICIAR("Por iniciar"),
     OBSERVADAS("Con observación"),
-    EN_CURSO("En curso"),
+    EN_CURSO("En ejecución"),
     RECHAZADAS("Rechazadas")
 }
 
@@ -49,9 +50,10 @@ data class HistorialFiltro(
 
     private fun categoriaCoincide(item: HistorialItem): Boolean = when (categoria) {
         CategoriaHistorial.TODAS -> true
-        CategoriaHistorial.APROBADAS -> item.estado == EstadoFaena.AUTORIZADA || item.estado == EstadoFaena.CERRADA
+        CategoriaHistorial.CERRADAS -> item.estado == EstadoFaena.CERRADA
+        CategoriaHistorial.POR_INICIAR -> item.estado == EstadoFaena.AUTORIZADA
         CategoriaHistorial.OBSERVADAS -> item.estado == EstadoFaena.PRECHEQUEO && item.resultado == ResultadoFaena.OBSERVADO
-        CategoriaHistorial.EN_CURSO -> item.estado == EstadoFaena.AUTORIZADA || item.estado == EstadoFaena.EN_EJECUCION
+        CategoriaHistorial.EN_CURSO -> item.estado == EstadoFaena.EN_EJECUCION
         CategoriaHistorial.RECHAZADAS -> item.estado == EstadoFaena.RECHAZADA
     }
 }

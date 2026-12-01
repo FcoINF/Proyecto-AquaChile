@@ -1,33 +1,72 @@
 package com.duoc.aquaflow.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.duoc.aquaflow.model.NivelSalud
+import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
+import com.duoc.aquaflow.ui.theme.AquaVerdeEstado
 import com.duoc.aquaflow.ui.theme.SemaforoAmarillo
 import com.duoc.aquaflow.ui.theme.SemaforoRojo
 import com.duoc.aquaflow.ui.theme.SemaforoVerde
 
-// Etiqueta de color reutilizable (la "píldora" del semáforo).
 @Composable
-fun Etiqueta(texto: String, color: Color) {
-    Surface(color = color, shape = RoundedCornerShape(50)) {
-        Text(texto, color = if (color == SemaforoAmarillo) Color(0xFF422006) else Color.White,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+fun Etiqueta(texto: String, color: Color?) {
+    val (fondo, contenido, icono) = when (color) {
+        SemaforoVerde -> Triple(Color(0xFFE7F8F1), AquaVerdeEstado, Icons.Default.CheckCircle)
+        SemaforoAmarillo -> Triple(Color(0xFFFFF3D6), AquaAmbarEstado, Icons.Default.Schedule)
+        SemaforoRojo -> Triple(Color(0xFFFFEBEE), AquaRojoEstado, Icons.Default.ErrorOutline)
+        else -> Triple(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Default.Schedule
+        )
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(color = fondo, contentColor = contenido, shape = RoundedCornerShape(10.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(icono, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    texto,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 
 @Composable
-fun SemaforoSalud(n: NivelSalud) = Etiqueta(
-    "Salud: ${n.texto}",
+fun SemaforoSalud(n: NivelSalud?, texto: String = n?.let { "Salud: ${it.texto}" } ?: "Evaluación pendiente") = Etiqueta(
+    texto,
     when (n) {
         NivelSalud.NORMAL -> SemaforoVerde
         NivelSalud.ATENCION -> SemaforoAmarillo
         NivelSalud.CRITICO -> SemaforoRojo
+        null -> null
     }
 )

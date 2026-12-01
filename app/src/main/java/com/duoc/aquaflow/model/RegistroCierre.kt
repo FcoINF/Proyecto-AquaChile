@@ -22,9 +22,14 @@ data class MedicionesInmersion(
     val ascensoMaximo: Double,
     val origen: OrigenMedicion
 ) {
+    companion object {
+        const val LIMITE_DESCENSO = 24
+        const val LIMITE_ASCENSO = 9
+    }
+
     val alertas: List<String>
         get() = buildList {
-            if (descensoMaximo > 24.0) add("Descenso de $descensoMaximo m/min (superó 24 m/min)")
-            if (ascensoMaximo > 9.0) add("Ascenso de $ascensoMaximo m/min (superó 9 m/min)")
+            if (descensoMaximo > LIMITE_DESCENSO) add("Descenso de $descensoMaximo m/min (superó $LIMITE_DESCENSO m/min)")
+            if (ascensoMaximo > LIMITE_ASCENSO) add("Ascenso de $ascensoMaximo m/min (superó $LIMITE_ASCENSO m/min)")
         }
 }

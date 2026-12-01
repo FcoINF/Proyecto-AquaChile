@@ -22,7 +22,15 @@ data class CierreUiState(
     val descenso: String = "",
     val ascenso: String = "",
     val origen: OrigenMedicion? = null
-)
+) {
+    val duracionIngresada get() = minutos.trim().toIntOrNull()
+    val fondoIngresado get() = fondo.trim().toIntOrNull()
+    val profundidadIngresada get() = profundidad.aDecimal()
+    val descensoIngresado get() = descenso.aDecimal()
+    val ascensoIngresado get() = ascenso.aDecimal()
+
+    private fun String.aDecimal() = trim().replace(',', '.').toDoubleOrNull()
+}
 
 class CierreFaenaViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val _ui = MutableStateFlow(CierreUiState(
@@ -63,23 +71,21 @@ class CierreFaenaViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["origen"] = estado.origen?.name
     }
 
-    private fun String.aDecimal() = trim().replace(',', '.').toDoubleOrNull()
-
     fun validar(): RegistroCierre? {
         val estado = _ui.value
-        val minutos = estado.minutos.trim().toIntOrNull()
+        val minutos = estado.duracionIngresada
         val sis = estado.sistolica.toIntOrNull()
         val dia = estado.diastolica.toIntOrNull()
         val sat = estado.saturacion.toIntOrNull()
-        val fondo = estado.fondo.trim().toIntOrNull()
-        val profundidad = estado.profundidad.aDecimal()
-        val descenso = estado.descenso.aDecimal()
-        val ascenso = estado.ascenso.aDecimal()
+        val fondo = estado.fondoIngresado
+        val profundidad = estado.profundidadIngresada
+        val descenso = estado.descensoIngresado
+        val ascenso = estado.ascensoIngresado
         val origen = estado.origen
         val mediciones = if (fondo != null && profundidad != null && descenso != null && ascenso != null && origen != null)
             MedicionesInmersion(fondo, profundidad, descenso, ascenso, origen) else null
         val error = ReglasCierre.errorCampos(minutos, estado.observaciones, estado.revisionSalida)
-            ?: ReglasCierre.errorMediciones(mediciones, requireNotNull(minutos))
+            ?: ReglasCierre.errorMediciones(mediciones)
             ?: if (sis == null || dia == null || sat == null) "Completa la encuesta de salud de salida."
             else if (!Reglas.enRango(sis, dia, sat)) "Valores de salud de salida fuera de rango." else null
         _ui.value = estado.copy(error = error)

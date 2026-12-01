@@ -35,22 +35,6 @@ object EvidenciasFotos {
         }
     }
 
-    fun referencias(context: Context): Map<String, String> =
-        context.getSharedPreferences("referencias_equipo", Context.MODE_PRIVATE).all.mapNotNull { (equipo, uri) ->
-            (uri as? String)?.let { equipo to it }
-        }.toMap()
-
-    fun registrarReferencia(context: Context, equipo: String, origen: Uri): String {
-        val copia = importarReferencia(context, origen)
-        val guardada = context.getSharedPreferences("referencias_equipo", Context.MODE_PRIVATE)
-            .edit().putString(equipo, copia.toString()).commit()
-        if (!guardada) {
-            descartar(context, copia)
-            error("No se pudo guardar la referencia del equipo.")
-        }
-        return copia.toString()
-    }
-
     fun leer(context: Context, uri: Uri): ByteArray {
         require(esPropia(context, uri)) { "La fotografía no pertenece a esta aplicación." }
         val maximo = 12 * 1024 * 1024
@@ -84,35 +68,6 @@ object EvidenciasFotos {
             }
         }
         return FileProvider.getUriForFile(context, "${context.packageName}.evidencias", archivo).toString()
-    }
-
-    fun importarReferencia(context: Context, origen: Uri): Uri {
-        val destino = crear(context)
-        try {
-            val resolver = context.contentResolver
-            val opciones = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            requireNotNull(resolver.openInputStream(origen)).use {
-                android.graphics.BitmapFactory.decodeStream(it, null, opciones)
-            }
-            require(opciones.outWidth > 0 && opciones.outHeight > 0)
-            requireNotNull(resolver.openInputStream(origen)).use { entrada ->
-                requireNotNull(resolver.openOutputStream(destino)).use { salida ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var total = 0
-                    while (true) {
-                        val cantidad = entrada.read(buffer)
-                        if (cantidad == -1) break
-                        total += cantidad
-                        require(total <= 12 * 1024 * 1024)
-                        salida.write(buffer, 0, cantidad)
-                    }
-                }
-            }
-            return destino
-        } catch (e: Exception) {
-            descartar(context, destino)
-            throw e
-        }
     }
 
     fun crear(context: Context): Uri {

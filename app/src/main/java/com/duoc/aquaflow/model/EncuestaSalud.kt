@@ -25,5 +25,11 @@ data class EncuestaSalud(
     val estado: EstadoSeccion = EstadoSeccion.COMPLETA,
     val respuestas: Map<String, Boolean?> = PREGUNTAS_SALUD.associateWith {
         it !in alertasEncuesta
-    }
-)
+    },
+    val reserva: EncuestaReserva? = null
+) {
+    fun delBuzoReserva(id: String?): EncuestaSalud? =
+        reserva?.takeIf { it.buzoId == id }?.encuesta
+}
+
+data class EncuestaReserva(val buzoId: String, val encuesta: EncuestaSalud)

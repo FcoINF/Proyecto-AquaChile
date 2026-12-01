@@ -3,44 +3,47 @@ package com.duoc.aquaflow.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.aquaflow.data.local.EvidenciasFotos
+import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.ChecklistFaena
 import com.duoc.aquaflow.model.EstadoEquipo
+import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.ItemEquipamiento
 import com.duoc.aquaflow.model.MetadatosFoto
+import com.duoc.aquaflow.ui.components.AccionBorradorFaena
+import com.duoc.aquaflow.ui.components.AccionFaena
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.EvidenciasGaleria
 import com.duoc.aquaflow.ui.components.Guardando
 import com.duoc.aquaflow.ui.components.ItemChecklist
 import com.duoc.aquaflow.ui.components.SeccionFotos
-import com.duoc.aquaflow.ui.components.VisorEvidencia
+import com.duoc.aquaflow.ui.theme.AquaAzulAccion
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
+import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
+import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.viewmodel.ChecklistViewModel
-import com.duoc.aquaflow.domain.ReglasSecciones
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun ChecklistScreen(
@@ -51,89 +54,64 @@ fun ChecklistScreen(
     onGuardar: (ChecklistFaena) -> Unit,
     onGuardarBorrador: (ChecklistFaena) -> Unit,
     onVolver: () -> Unit,
-    centroCultivo: String = "Centro sin asignar - Jaula 24",
+    centroCultivo: String = "Centro sin asignar",
     supervisor: String = "",
     onBloqueo: ((String) -> Unit)? = null,
     mensaje: String? = null,
-    vm: ChecklistViewModel = viewModel(key = "checklist-$faenaId")
+    vm: ChecklistViewModel = viewModel(key = "checklist-$faenaId"),
+    editandoResumen: Boolean = false,
+    soloEvidencia: Boolean = false,
+    buzoTitular: String = "",
+    buzoReserva: FichaBuzo? = null
 ) {
     val context = LocalContext.current
-    var referencias by remember(context) { mutableStateOf(EvidenciasFotos.referencias(context)) }
-    LaunchedEffect(faenaId, vm) {
+    LaunchedEffect(faenaId, vm, buzoReserva?.id) {
         vm.cargar(faenaId, checklistInicial)
-        vm.aplicarReferencias(referencias)
+        vm.asignarReserva(buzoReserva?.id)
     }
     val ui by vm.ui.collectAsState()
-
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { resultado ->
-        val uri = vm.ui.value.pendiente?.let(Uri::parse)
-        val guardada = resultado && uri != null && EvidenciasFotos.existe(context, uri)
+        val pendiente = vm.ui.value
+        val uri = pendiente.pendiente?.let(Uri::parse)
+        val guardada = resultado && pendiente.pendienteEquipoId != null && uri != null && EvidenciasFotos.existe(context, uri)
         if (!guardada && uri != null) EvidenciasFotos.descartar(context, uri)
-        val patron = vm.ui.value.pendienteEquipoId?.let(referencias::get)
-        vm.terminarFoto(guardada, supervisor, patron)
+        vm.terminarFoto(guardada, supervisor)
     }
-    val scope = rememberCoroutineScope()
-    var equipoReferencia by rememberSaveable(faenaId) { mutableStateOf<String?>(null) }
-    var referenciaAmpliada by rememberSaveable(faenaId) { mutableStateOf<String?>(null) }
-    var importando by remember { mutableStateOf(false) }
-    val importarReferencia = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { origen ->
-        val equipo = equipoReferencia
-        equipoReferencia = null
-        if (origen != null && equipo != null) {
-            importando = true
-            scope.launch {
+    val tomarFoto: (String, Boolean) -> Unit = { itemId, reserva ->
+        if (vm.ui.value.pendiente == null) {
+            val uri = runCatching { EvidenciasFotos.crear(context) }.getOrNull()
+            if (uri == null) {
+                vm.errorCamara()
+            } else {
                 try {
-                    val copia = withContext(Dispatchers.IO) { EvidenciasFotos.registrarReferencia(context, equipo, origen) }
-                    referencias = referencias + (equipo to copia)
-                    vm.ui.value.fotosPorEquipo[equipo]?.let { vm.referencia(it, copia) }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
+                    vm.prepararFoto(itemId, uri.toString(), reserva)
+                    cameraLauncher.launch(uri)
                 } catch (_: Exception) {
-                    vm.errorReferencia()
-                } finally {
-                    importando = false
+                    EvidenciasFotos.descartar(context, uri)
+                    vm.errorCamara()
                 }
             }
         }
     }
-    val elegirEquipo: (String) -> Unit = { equipo ->
-        equipoReferencia = equipo
-        importarReferencia.launch("image/*")
-    }
-    referenciaAmpliada?.let { VisorEvidencia("Referencia del equipo", it) { referenciaAmpliada = null } }
 
     Guardando(ocupado)
 
     ChecklistScreenContent(
-        ocupado = ocupado || importando,
+        ocupado = ocupado,
         error = errorExterno ?: ui.error,
         items = ui.items,
         fotos = ui.fotos,
         fotosPorEquipo = ui.fotosPorEquipo,
         metadatos = ui.metadatosPorFoto,
-        onElegirReferencia = { foto ->
-            ui.fotosPorEquipo.entries.firstOrNull { it.value == foto }?.key?.let(elegirEquipo)
-        },
-        referenciasPorEquipo = referencias,
-        onElegirReferenciaEquipo = elegirEquipo,
-        onVerReferencia = { referenciaAmpliada = it },
-        onComparar = vm::comparar,
+        buzoTitular = buzoTitular,
+        buzoReserva = buzoReserva,
+        fotosReserva = ui.fotosReservaPorEquipo.takeIf { ui.buzoReservaId == buzoReserva?.id }.orEmpty(),
         onBloqueo = onBloqueo,
         mensaje = mensaje,
         onEstadoCambiado = vm::cambiarEstado,
-        onTomarFotoClick = { itemId ->
-            if (ui.pendiente == null) {
-                try {
-                    val uri = EvidenciasFotos.crear(context)
-                    vm.prepararFoto(itemId, uri.toString())
-                    cameraLauncher.launch(uri)
-                } catch (_: Exception) {
-                    vm.ui.value.pendiente?.let { EvidenciasFotos.descartar(context, Uri.parse(it)) }
-                    vm.errorCamara()
-                }
-            }
-        },
-        onQuitarFoto = vm::quitarReferencia,
+        onTomarFotoClick = { tomarFoto(it, false) },
+        onTomarFotoReservaClick = { tomarFoto(it, true) },
+        onQuitarFoto = vm::quitarFoto,
         onGuardarClick = {
             vm.guardar()?.let(onGuardar)
         },
@@ -141,7 +119,9 @@ fun ChecklistScreen(
             onGuardarBorrador(vm.borrador())
         },
         onVolver = onVolver,
-        centroCultivo = centroCultivo
+        centroCultivo = centroCultivo,
+        editandoResumen = editandoResumen,
+        soloEvidencia = soloEvidencia
     )
 }
 
@@ -159,45 +139,39 @@ fun ChecklistScreenContent(
     onGuardarClick: () -> Unit,
     onGuardarBorradorClick: () -> Unit,
     onVolver: () -> Unit,
-    centroCultivo: String = "Centro sin asignar - Jaula 24",
+    centroCultivo: String = "Centro sin asignar",
     metadatos: Map<String, MetadatosFoto> = emptyMap(),
-    onElegirReferencia: ((String) -> Unit)? = null,
-    onComparar: ((String, Boolean) -> Unit)? = null,
-    referenciasPorEquipo: Map<String, String> = emptyMap(),
-    onElegirReferenciaEquipo: ((String) -> Unit)? = null,
-    onVerReferencia: ((String) -> Unit)? = null,
     onBloqueo: ((String) -> Unit)? = null,
-    mensaje: String? = null
+    mensaje: String? = null,
+    editandoResumen: Boolean = false,
+    soloEvidencia: Boolean = false,
+    buzoTitular: String = "",
+    buzoReserva: FichaBuzo? = null,
+    fotosReserva: Map<String, String> = emptyMap(),
+    onTomarFotoReservaClick: (String) -> Unit = {}
 ) {
-    val checklistCompletable = ReglasSecciones.checklistHabilitaContinuidad(
-        ChecklistFaena("validacion-ui", items, fotos, fotosPorEquipo = fotosPorEquipo)
+    val editarFotos = !editandoResumen || soloEvidencia
+    val lista = rememberLazyListState()
+    val alcance = rememberCoroutineScope()
+    val primerPendiente = items.indexOfFirst { equipo ->
+        equipo.estado == EstadoEquipo.PENDIENTE || equipo.estado == EstadoEquipo.NO_CUMPLE ||
+            fotosPorEquipo[equipo.id].isNullOrBlank() || (buzoReserva != null && fotosReserva[equipo.id].isNullOrBlank())
+    }
+    val checklist = ChecklistFaena(
+        "validacion-ui", items, fotos, fotosPorEquipo = fotosPorEquipo, metadatosPorFoto = metadatos,
+        buzoReservaId = buzoReserva?.id, fotosReservaPorEquipo = fotosReserva
     )
+    val checklistCompletable = ReglasSecciones.checklistHabilitaContinuidad(checklist)
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text("Apertura de Faena", style = MaterialTheme.typography.titleMedium)
-                        Text(centroCultivo.ifBlank { "Centro sin asignar - Jaula 24" }, style = MaterialTheme.typography.labelSmall)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onVolver, enabled = !ocupado) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
-                            tint = Color.White
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF182B3A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+            BarraFaena(
+                titulo = if (soloEvidencia) "Evidencia fotográfica" else "Checklist de equipos",
+                onVolver = onVolver,
+                subtitulo = centroCultivo.ifBlank { "Centro sin asignar" },
+                habilitada = !ocupado
             )
         },
-        containerColor = Color(0xFFF3F6F9)
+        containerColor = AquaGrisSuave
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -207,6 +181,7 @@ fun ChecklistScreenContent(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             LazyColumn(
+                state = lista,
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 8.dp)
@@ -214,8 +189,8 @@ fun ChecklistScreenContent(
                 item { ProgresoChecklist() }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(color = Color(0xFFE6F0FF), shape = RoundedCornerShape(9.dp)) {
-                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.padding(7.dp).size(18.dp), tint = Color(0xFF0755B8))
+                        Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(9.dp)) {
+                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.padding(7.dp).size(18.dp), tint = AquaAzulAccion)
                         }
                         Text(
                             "EQUIPOS CRÍTICOS DE BUCEO",
@@ -223,50 +198,44 @@ fun ChecklistScreenContent(
                         )
                     }
                 }
-                items(items) { item ->
+                items(items, key = { it.id }) { item ->
                     val capturada = !fotosPorEquipo[item.id].isNullOrBlank()
                     Column {
                         ItemChecklist(
                             item = item,
                             fotoCapturada = capturada,
                             onEstadoCambiado = { nuevoEstado -> onEstadoCambiado(item.id, nuevoEstado) },
-                            onTomarFoto = { onTomarFotoClick(item.id) }
+                            onTomarFoto = if (editarFotos && !ocupado) ({ onTomarFotoClick(item.id) }) else null,
+                            mostrarEstados = !soloEvidencia,
+                            buzoTitular = buzoTitular,
+                            buzoReserva = buzoReserva?.nombre,
+                            fotoReservaCapturada = !fotosReserva[item.id].isNullOrBlank(),
+                            onTomarFotoReserva = if (editarFotos && !ocupado) ({ onTomarFotoReservaClick(item.id) }) else null
                         )
-                        if (!capturada && onElegirReferenciaEquipo != null) {
-                            val patron = referenciasPorEquipo[item.id]
-                            Row {
-                                TextButton(onClick = { onElegirReferenciaEquipo(item.id) }, enabled = !ocupado) {
-                                    Text(if (patron == null) "Registrar referencia" else "Cambiar referencia")
-                                }
-                                if (patron != null && onVerReferencia != null) {
-                                    TextButton(onClick = { onVerReferencia(patron) }) { Text("Ampliar referencia") }
-                                }
-                            }
+                        val pendiente = when (item.estado) {
+                            EstadoEquipo.PENDIENTE -> "Confirma el estado de este equipo."
+                            EstadoEquipo.NO_CUMPLE -> "Este equipo bloquea la continuidad."
+                            else -> null
+                        }
+                        pendiente?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (item.estado == EstadoEquipo.NO_CUMPLE) AquaRojoEstado else AquaTextoSecundario,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 }
 
-                item {
-                    val nombresPorFoto = items.mapNotNull { item ->
-                        fotosPorEquipo[item.id]?.let { referencia -> referencia to item.titulo }
-                    }.toMap()
-                    val categoriasPorFoto = items.mapNotNull { item ->
-                        fotosPorEquipo[item.id]?.let { referencia -> referencia to item.categoria }
-                    }.toMap()
+                if (editarFotos) item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SeccionFotos(
-                            cantidadFotos = fotosPorEquipo.size,
-                            totalEquipos = items.size
+                            cantidadFotos = items.count { !fotosPorEquipo[it.id].isNullOrBlank() } +
+                                items.count { !fotosReserva[it.id].isNullOrBlank() },
+                            totalFotos = items.size * if (buzoReserva == null) 1 else 2
                         )
-                        EvidenciasGaleria(
-                            fotos = fotos,
-                            nombresPorFoto = nombresPorFoto,
-                            categoriasPorFoto = categoriasPorFoto,
-                            onQuitar = onQuitarFoto.takeUnless { ocupado },
-                            metadatos = metadatos,
-                            onElegirReferencia = onElegirReferencia.takeUnless { ocupado },
-                            onComparar = onComparar.takeUnless { ocupado }
-                        )
+                        EvidenciasGaleria(checklist, buzoTitular, buzoReserva, onQuitarFoto.takeUnless { ocupado })
                     }
                 }
             }
@@ -278,7 +247,9 @@ fun ChecklistScreenContent(
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
-            mensaje?.let { Text(it) }
+            mensaje?.let {
+                Text(it, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            }
             val bloqueados = items.filter { it.estado == EstadoEquipo.NO_CUMPLE }
             if (bloqueados.isNotEmpty()) {
                 val motivo = "Equipo crítico sin conformidad: ${bloqueados.joinToString { it.titulo }}."
@@ -292,36 +263,21 @@ fun ChecklistScreenContent(
                 }
             }
 
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!checklistCompletable && primerPendiente >= 0) {
+                    TextButton(enabled = !ocupado, onClick = {
+                        alcance.launch { lista.animateScrollToItem(primerPendiente + 2) }
+                    }) { Text("Ir al primer equipo pendiente") }
+                }
+                AccionFaena(
+                    texto = if (editandoResumen) "Guardar cambios" else "Continuar a Salud",
                     enabled = !ocupado && checklistCompletable,
-                    onClick = onGuardarClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0755B8))
-                ) {
-                    Text(
-                        text = "Continuar a Salud",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    )
-                }
-                OutlinedButton(
+                    onClick = onGuardarClick
+                )
+                if (!editandoResumen) AccionBorradorFaena(
                     enabled = !ocupado,
-                    onClick = onGuardarBorradorClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF0755B8)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0755B8))
-                ) {
-                    Text("Guardar Borrador")
-                }
+                    onClick = onGuardarBorradorClick
+                )
             }
         }
     }
@@ -337,16 +293,16 @@ private fun ProgresoChecklist() {
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Surface(color = Color(0xFF0755B8), shape = CircleShape) {
+                Surface(color = AquaAzulAccion, shape = CircleShape) {
                     Text("2", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
                 Text("FLUJO OPERATIVO DE FAENA", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                 Text("Paso 2 de 5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF0755B8), trackColor = Color(0xFFE5EAF0))
+            LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth(), color = AquaAzulAccion, trackColor = Color(0xFFE5EAF0))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("2. INSPECCIÓN DE EQUIPOS", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
-                Text("Sig: Encuesta Salud", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8A9BB3))
+                Text("Sig: Encuesta Salud", style = MaterialTheme.typography.labelSmall, color = AquaTextoSecundario)
             }
         }
     }

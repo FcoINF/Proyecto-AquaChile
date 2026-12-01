@@ -56,6 +56,9 @@ class Expedientes {
         faenas.bloquear(id, supervisor);
         var apertura = faenas.consultar(id, supervisor);
         exigir(apertura.cierre() == null, "La faena ya tiene un cierre.");
+        if (publicar) {
+            exigir(datos.tareasConRiesgosVerificados(), SemaforoFaena.MENSAJE_RIESGOS_TAREAS);
+        }
         var anterior = buscar(id);
         var equipos = EnumSet.noneOf(Equipo.class);
         for (Inspeccion inspeccion : datos.checklist()) {
@@ -63,12 +66,11 @@ class Expedientes {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada equipo debe aparecer una sola vez.");
             }
         }
-        var fotos = fotos(id);
-        for (Inspeccion inspeccion : datos.checklist()) {
-            if (inspeccion.coincideConReferencia() != null) {
-                exigir(tieneFoto(fotos, inspeccion.equipo(), TipoFoto.CAPTURA)
-                                && tieneFoto(fotos, inspeccion.equipo(), TipoFoto.REFERENCIA),
-                        "La comparación requiere una captura y una referencia para " + inspeccion.equipo() + ".");
+        if (publicar && apertura.datos().buzoEmergencia() != null) {
+            exigir(datos.saludDelBuzoReserva(apertura.datos()) != null, "Falta la encuesta de salud del buzo de reserva.");
+            var reservas = equiposConFoto(fotos(id), TipoFoto.RESERVA);
+            for (Equipo equipo : Equipo.values()) {
+                exigir(reservas.contains(equipo), "Falta la foto del buzo de reserva para " + equipo + ".");
             }
         }
         if (anterior == null) {
@@ -81,14 +83,15 @@ class Expedientes {
                     INSERT INTO expedientes (id, version, operacion, contenido, buzo_id, publicado)
                     VALUES (:id, 1, :operacion, :contenido, :buzo, :publicado)
                     """).param("id", id).param("operacion", operacion == null ? UUID.randomUUID() : operacion)
-                    .param("contenido", codificar(datos)).param("buzo", buzo).param("publicado", publicar).update();
+                    .param("contenido", codificar(datos.conPlanInmersion(null))).param("buzo", buzo)
+                    .param("publicado", publicar).update();
         } else {
             verificarVersion(anterior, version);
             exigirEditable(anterior);
             if (publicar && operacion != null) {
                 exigir(operacion.equals(anterior.operacion()), "La publicación pertenece a otro envío.");
             }
-            actualizarDatos(id, datos);
+            actualizarDatos(id, datos.conPlanInmersion(anterior.datos().planInmersion()));
             jdbc.sql("UPDATE expedientes SET publicado = :publicado, operacion = :operacion WHERE id = :id")
                     .param("publicado", publicar).param("operacion", operacion == null ? anterior.operacion() : operacion)
                     .param("id", id).update();
@@ -123,12 +126,15 @@ class Expedientes {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica el motivo del rechazo.");
         }
         if (solicitud.resultado() == Resultado.AUTORIZADA) {
-            var evaluacion = evaluar(faenas.consultar(id, null), fila.datos(), fotos(id));
+            var evaluacion = evaluar(faenas.consultar(id, null), fila, fotos(id));
             bloquearSiCorresponde(id, "APROBACION", jefe, evaluacion);
             if (evaluacion.nivel() == SemaforoFaena.Nivel.AMARILLO && (motivo == null || motivo.isEmpty())) {
                 throw faenas.registrarBloqueo(id, "APROBACION", jefe,
                         "Justifica la revisión de las observaciones: " + String.join(" ", evaluacion.observaciones()));
             }
+        }
+        if (motivo == null || motivo.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica el motivo de la decisión.");
         }
         var decision = new Decision(solicitud.resultado(), motivo, jefe, ahora());
         jdbc.sql("UPDATE expedientes SET decision = :decision, version = version + 1 WHERE id = :id")
@@ -169,11 +175,13 @@ class Expedientes {
                     "Ya existe un cierre distinto para esta faena.");
             return existente;
         }
-        bloquearSiCorresponde(id, "CIERRE", supervisor, evaluar(apertura, fila.datos(), fotos(id)));
+        bloquearSiCorresponde(id, "CIERRE", supervisor, evaluar(apertura, fila, fotos(id)));
         if (fila.inicio() == null || fila.decision() == null || fila.decision().resultado() != Resultado.AUTORIZADA) {
             throw faenas.registrarBloqueo(id, "CIERRE", supervisor, "La faena debe estar autorizada y en ejecución.");
         }
-        exigir(cierre.mediciones().cerradoEn() >= fila.inicio().registradaEn().toInstant().toEpochMilli(),
+        long inicioEn = fila.inicio().registradaEn().toInstant().toEpochMilli();
+        long hastaEn = Math.min(cierre.mediciones().cerradoEn(), ahora().toInstant().toEpochMilli());
+        exigir(hastaEn > inicioEn,
                 "La fecha de cierre debe ser posterior al inicio.");
         faenas.insertarCierre(id, cierre.mediciones());
         jdbc.sql("""
@@ -232,7 +240,7 @@ class Expedientes {
                 """).param("id", id).param("equipo", equipo.name()).param("tipo", tipo.name())
                 .param("formato", formato).param("fecha", foto.tomadaEn()).param("responsable", supervisor)
                 .param("imagen", bytes).update();
-        invalidarComparacion(id, fila.datos(), equipo);
+        incrementarVersion(id);
         return foto;
     }
 
@@ -245,14 +253,12 @@ class Expedientes {
         int eliminadas = jdbc.sql("DELETE FROM evidencias_faena WHERE faena = :id AND equipo = :equipo AND tipo = :tipo")
                 .param("id", id).param("equipo", equipo.name()).param("tipo", tipo.name()).update();
         if (eliminadas == 0) throw noEncontrado("Fotografía no encontrada.");
-        invalidarComparacion(id, fila.datos(), equipo);
+        incrementarVersion(id);
     }
 
-    private SemaforoFaena.Evaluacion evaluar(Faenas.Apertura apertura, ExpedienteDatos datos, List<Foto> fotos) {
-        var capturas = EnumSet.noneOf(Equipo.class);
-        fotos.stream().filter(foto -> foto.tipo() == TipoFoto.CAPTURA)
-                .forEach(foto -> capturas.add(foto.equipo()));
-        return semaforo.evaluar(apertura.datos(), datos, capturas);
+    private SemaforoFaena.Evaluacion evaluar(Faenas.Apertura apertura, Fila fila, List<Foto> fotos) {
+        return semaforo.evaluar(apertura.datos(), fila.datos(), equiposConFoto(fotos, TipoFoto.CAPTURA),
+                equiposConFoto(fotos, TipoFoto.RESERVA), fila.decision() == null);
     }
 
     private void bloquearSiCorresponde(UUID id, String operacion, String responsable, SemaforoFaena.Evaluacion evaluacion) {
@@ -266,7 +272,7 @@ class Expedientes {
         var fila = fila(id);
         var fotos = fotos(id);
         return new Expediente(apertura, fila.version(), fila.datos(), fotos, fila.decision(), fila.inicio(),
-                bitacora(apertura), evaluar(apertura, fila.datos(), fotos), fila.publicado(), fila.operacion());
+                bitacora(apertura), evaluar(apertura, fila, fotos), fila.publicado(), fila.operacion());
     }
 
     private Bitacora bitacora(Faenas.Apertura apertura) {
@@ -321,11 +327,8 @@ class Expedientes {
                 .param("id", id).param("contenido", codificar(datos)).update();
     }
 
-    private void invalidarComparacion(UUID id, ExpedienteDatos datos, Equipo equipo) {
-        var checklist = datos.checklist().stream()
-                .map(i -> i.equipo() == equipo ? new Inspeccion(i.equipo(), i.estado(), i.notas(), null) : i)
-                .toList();
-        actualizarDatos(id, new ExpedienteDatos(checklist, datos.saludInicial(), datos.ast(), datos.tareas()));
+    private void incrementarVersion(UUID id) {
+        jdbc.sql("UPDATE expedientes SET version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
     private String codificar(Object datos) {
@@ -345,8 +348,10 @@ class Expedientes {
         }
     }
 
-    private static boolean tieneFoto(List<Foto> fotos, Equipo equipo, TipoFoto tipo) {
-        return fotos.stream().anyMatch(f -> f.equipo() == equipo && f.tipo() == tipo);
+    private static EnumSet<Equipo> equiposConFoto(List<Foto> fotos, TipoFoto tipo) {
+        var equipos = EnumSet.noneOf(Equipo.class);
+        fotos.stream().filter(foto -> foto.tipo() == tipo).forEach(foto -> equipos.add(foto.equipo()));
+        return equipos;
     }
 
     private static void verificarVersion(Fila fila, long version) {

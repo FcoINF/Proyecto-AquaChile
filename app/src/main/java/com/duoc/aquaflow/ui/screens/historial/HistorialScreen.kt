@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +30,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -58,8 +58,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -81,20 +79,29 @@ import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.model.HistorialItem
 import com.duoc.aquaflow.model.ResultadoFaena
 import com.duoc.aquaflow.model.Rol
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.navigation.MainBottomBar
 import com.duoc.aquaflow.ui.navigation.Tab
+import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
+import com.duoc.aquaflow.ui.theme.AquaAzul
+import com.duoc.aquaflow.ui.theme.AquaAzulAccion
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
+import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
+import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
+import com.duoc.aquaflow.ui.theme.AquaVerdeEstado
 import com.duoc.aquaflow.viewmodel.HistorialUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val HistorialAzulNoche = Color(0xFF182B3A)
-private val HistorialAzul = Color(0xFF0755B8)
-private val HistorialFondo = Color(0xFFF5F7FC)
+private val HistorialAzulNoche = AquaAzul
+private val HistorialAzul = AquaAzulAccion
+private val HistorialFondo = AquaGrisSuave
 private val HistorialTexto = Color(0xFF172033)
-private val HistorialSecundario = Color(0xFF64748B)
+private val HistorialSecundario = AquaTextoSecundario
 
 private data class EstiloTarjetaFaena(
     val etiqueta: String,
@@ -179,20 +186,27 @@ fun HistorialScreen(
     }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Historial de Faenas", fontWeight = FontWeight.SemiBold) },
-                actions = {
-                    Text(if (rol == Rol.JEFE) "Jefe" else rol.texto, style = MaterialTheme.typography.labelMedium, color = Color.White)
-                    Spacer(Modifier.size(10.dp))
-                    IconButton(onClick = { mostrarPerfil = true }, modifier = Modifier.padding(end = 8.dp).size(38.dp)) {
-                        Surface(shape = CircleShape, color = Color.White, border = BorderStroke(1.dp, HistorialAzul), modifier = Modifier.size(34.dp)) {}
+            BarraFaena(
+                titulo = "Historial de faenas",
+                acciones = {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = CircleShape,
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                rol.texto,
+                                modifier = Modifier.padding(start = 10.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            IconButton(onClick = { mostrarPerfil = true }) {
+                                Icon(Icons.Default.Person, contentDescription = "Abrir perfil", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = HistorialAzulNoche,
-                    titleContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                )
+                }
             )
         },
         bottomBar = { MainBottomBar(Tab.HISTORIAL, tabs, onTab) },
@@ -205,7 +219,7 @@ fun HistorialScreen(
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    IndicadorCard("TOTAL FAENAS", "${state.total}", "reg", "faenas registradas", Icons.AutoMirrored.Filled.DirectionsRun, Modifier.weight(1f), Color(0xFF0755B8))
+                    IndicadorCard("TOTAL FAENAS", "${state.total}", "reg", "faenas registradas", Icons.AutoMirrored.Filled.DirectionsRun, Modifier.weight(1f), AquaAzulAccion)
                     val horas = state.tiempoFondoMinutos / 60
                     val minutos = state.tiempoFondoMinutos % 60
                     IndicadorCard("TIEMPO FONDO", "${horas}h ${minutos}m", "", "acumulado", Icons.Default.Timer, Modifier.weight(1f), Color(0xFF42658C))
@@ -213,13 +227,13 @@ fun HistorialScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    val colorAlertas = if (state.alertasVelocidad > 0) Color(0xFFDC2626) else Color(0xFF059669)
+                    val colorAlertas = if (state.alertasVelocidad > 0) AquaRojoEstado else AquaVerdeEstado
                     IndicadorCard("ALERTAS DE VELOCIDAD", "${state.alertasVelocidad}", "alertas", "ascenso y descenso", Icons.Default.Shield, Modifier.weight(1f), colorAlertas)
                     val pieActivos = when {
                         autorizadasPendientes > 0 -> "$autorizadasPendientes autorizada${if (autorizadasPendientes == 1) "" else "s"} por iniciar"
                         else -> "inmersiones en ejecución"
                     }
-                    val colorActivos = if (autorizadasPendientes > 0) Color(0xFF059669) else Color(0xFF42658C)
+                    val colorActivos = if (autorizadasPendientes > 0) AquaVerdeEstado else Color(0xFF42658C)
                     IndicadorCard("BUZOS ACTIVOS", "${state.buzosActivos}", "en turno", pieActivos, Icons.Default.Group, Modifier.weight(1f), colorActivos)
                 }
             }
@@ -255,7 +269,7 @@ fun HistorialScreen(
                         )
                     )
                     if (filtro.fecha.isNotBlank()) {
-                        Surface(color = Color(0xFFE6F0FF), shape = RoundedCornerShape(7.dp)) {
+                        Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(7.dp)) {
                             Row(Modifier.padding(start = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Fecha: ${filtro.fecha}", color = HistorialAzulNoche, style = MaterialTheme.typography.labelSmall)
                                 IconButton(onClick = { onFecha("") }, modifier = Modifier.size(48.dp)) {
@@ -271,7 +285,8 @@ fun HistorialScreen(
                     CategoriaHistorial.entries.forEach { categoria ->
                         val cantidad = when (categoria) {
                             CategoriaHistorial.TODAS -> state.total
-                            CategoriaHistorial.APROBADAS -> state.aprobadas
+                            CategoriaHistorial.CERRADAS -> state.cerradas
+                            CategoriaHistorial.POR_INICIAR -> state.porIniciar
                             CategoriaHistorial.OBSERVADAS -> state.observadas
                             CategoriaHistorial.EN_CURSO -> state.enCurso
                             CategoriaHistorial.RECHAZADAS -> state.rechazadas
@@ -279,7 +294,7 @@ fun HistorialScreen(
                         FilterChip(
                             selected = filtro.categoria == categoria,
                             onClick = { onCategoria(categoria) },
-                            label = { Text("${categoria.etiqueta.uppercase()} ($cantidad)", fontSize = 9.sp, fontWeight = FontWeight.Bold) },
+                            label = { Text("${categoria.etiqueta.uppercase()} ($cantidad)", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                             shape = RoundedCornerShape(10.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = HistorialAzulNoche,
@@ -299,10 +314,10 @@ fun HistorialScreen(
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("BITÁCORA OFICIAL DE INMERSIONES", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF42658C), fontSize = 9.sp)
+                    Text("BITÁCORA OFICIAL DE INMERSIONES", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF42658C), fontSize = 12.sp)
                     if (filtro.texto.isNotBlank() || filtro.fecha.isNotBlank() || filtro.categoria != CategoriaHistorial.TODAS) {
                         TextButton(onClick = onLimpiar, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                            Text("Limpiar", fontSize = 10.sp)
+                            Text("Limpiar", fontSize = 12.sp)
                         }
                     }
                 }
@@ -363,7 +378,7 @@ private fun SeccionOperacionesActivas(
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(color = Color(0xFFE6F0FF), shape = CircleShape) {
+                Surface(color = AquaAzulAccionSuave, shape = CircleShape) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = null,
@@ -377,14 +392,14 @@ private fun SeccionOperacionesActivas(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = HistorialAzulNoche,
-                        fontSize = 10.sp
+                        fontSize = 12.sp
                     )
                     Text(
                         if (esSupervisor) "Faenas autorizadas o en curso listas para gestionar"
                         else "Inmersiones autorizadas o actualmente en ejecución",
                         style = MaterialTheme.typography.bodySmall,
                         color = HistorialSecundario,
-                        fontSize = 10.sp
+                        fontSize = 12.sp
                     )
                 }
                 Surface(color = HistorialAzul, shape = CircleShape) {
@@ -400,8 +415,8 @@ private fun SeccionOperacionesActivas(
 
             operaciones.forEach { item ->
                 val autorizada = item.estado == EstadoFaena.AUTORIZADA
-                val acento = if (autorizada) Color(0xFF059669) else HistorialAzul
-                val fondoSuave = if (autorizada) Color(0xFFE5F8F1) else Color(0xFFE6F0FF)
+                val acento = if (autorizada) AquaVerdeEstado else HistorialAzul
+                val fondoSuave = if (autorizada) Color(0xFFE5F8F1) else AquaAzulAccionSuave
                 val badge = if (autorizada) "AUTORIZADA" else "EN CURSO"
                 val aviso = if (autorizada) {
                     "Autorizada por Jefatura · Lista para iniciar inmersión"
@@ -438,7 +453,7 @@ private fun SeccionOperacionesActivas(
                                     "Buzo: ${item.buzoAsignado.ifBlank { "Por asignar" }} · ${item.fecha.ifBlank { "S/F" }} ${item.hora}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = HistorialSecundario,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -449,7 +464,7 @@ private fun SeccionOperacionesActivas(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     color = acento,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 8.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -471,7 +486,7 @@ private fun SeccionOperacionesActivas(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = acento,
-                                    fontSize = 10.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -510,21 +525,21 @@ private fun Long.aFechaUtc(): String = SimpleDateFormat("dd/MM/yyyy", Locale.ROO
 @Composable
 private fun IndicadorCard(titulo: String, valor: String, sufijo: String, pie: String, icono: ImageVector, modifier: Modifier = Modifier, color: Color) {
     Card(
-        modifier = modifier.height(82.dp),
+        modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(1.dp),
         shape = RoundedCornerShape(11.dp)
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 100.dp).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(titulo, style = MaterialTheme.typography.labelSmall, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(titulo, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = AquaTextoSecundario, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(valor, style = MaterialTheme.typography.headlineSmall, color = Color(0xFF102033), fontWeight = FontWeight.Bold, fontSize = 23.sp, maxLines = 1)
-                if (sufijo.isNotBlank()) Text(sufijo, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                Text(valor, style = MaterialTheme.typography.headlineSmall, color = Color(0xFF102033), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                if (sufijo.isNotBlank()) Text(sufijo, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
-            Text(pie, style = MaterialTheme.typography.labelSmall, color = color, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pie, style = MaterialTheme.typography.labelSmall, color = color, fontSize = 12.sp)
         }
     }
 }
@@ -545,17 +560,17 @@ private fun FaenaHistorialCard(item: HistorialItem, rol: Rol, onDetalle: () -> U
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Surface(color = Color(0xFFE6F0FF), shape = RoundedCornerShape(4.dp)) {
-                                Text(item.fecha.ifBlank { "S/F" }, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = Color(0xFF334155), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(4.dp)) {
+                                Text(item.fecha.ifBlank { "S/F" }, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = Color(0xFF334155), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                             if (item.hora.isNotBlank()) {
-                                Text(item.hora, color = HistorialSecundario, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                                Text(item.hora, color = HistorialSecundario, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Text("⌖ ${item.centroCultivo.ifBlank { "Centro sin asignar" }}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("⌖ ${item.centroCultivo.ifBlank { "Centro sin asignar" }}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155), fontSize = 12.sp)
                     }
                     Surface(color = estilo.suave, shape = CircleShape) {
-                        Text(estilo.etiqueta.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = estilo.color, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+                        Text(estilo.etiqueta.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = estilo.color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
                 if (estilo.mensajeOperativo != null) {
@@ -572,7 +587,7 @@ private fun FaenaHistorialCard(item: HistorialItem, rol: Rol, onDetalle: () -> U
                                 color = HistorialTexto,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.sp
+                                fontSize = 12.sp
                             )
                         }
                     }
@@ -586,12 +601,12 @@ private fun FaenaHistorialCard(item: HistorialItem, rol: Rol, onDetalle: () -> U
                     MetricaFaena("PRESIÓN", item.encuesta?.let { "${it.sistolica}/${it.diastolica}" } ?: "—", Modifier.weight(1f))
                     MetricaFaena("SPO₂", item.encuesta?.let { "${it.saturacion}%" } ?: "—", Modifier.weight(1f))
                 }
-                item.alertasVelocidad.forEach { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp) }
+                item.alertasVelocidad.forEach { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
 
                 if (estilo.botonPrimario) {
                     Button(
                         onClick = onDetalle,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         contentPadding = PaddingValues(6.dp),
                         shape = RoundedCornerShape(7.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = estilo.color, contentColor = Color.White)
@@ -603,7 +618,7 @@ private fun FaenaHistorialCard(item: HistorialItem, rol: Rol, onDetalle: () -> U
                 } else {
                     OutlinedButton(
                         onClick = onDetalle,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         contentPadding = PaddingValues(4.dp),
                         shape = RoundedCornerShape(7.dp),
                         border = BorderStroke(0.dp, Color.Transparent),
@@ -622,8 +637,8 @@ private fun FaenaHistorialCard(item: HistorialItem, rol: Rol, onDetalle: () -> U
 @Composable
 private fun DatoFaena(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, fontSize = 7.sp)
-        Text(value, style = MaterialTheme.typography.labelMedium, color = HistorialTexto, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        Text(value, style = MaterialTheme.typography.labelMedium, color = HistorialTexto, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
     }
 }
 
@@ -631,7 +646,7 @@ private fun DatoFaena(label: String, value: String, modifier: Modifier = Modifie
 private fun MetricaFaena(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Color(0xFFEAF1FF), shape = RoundedCornerShape(5.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, fontSize = 7.sp, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
             Text(value, style = MaterialTheme.typography.titleSmall, color = HistorialTexto, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
         }
     }
@@ -642,7 +657,7 @@ private fun estiloEstado(item: HistorialItem, rol: Rol): EstiloTarjetaFaena {
     return when {
         item.estado == EstadoFaena.RECHAZADA -> EstiloTarjetaFaena(
             etiqueta = "Rechazada",
-            color = Color(0xFFDC2626),
+            color = AquaRojoEstado,
             suave = Color(0xFFFEF2F2),
             mensajeOperativo = "Operación rechazada por Jefatura.",
             textoBoton = "Revisar rechazo",
@@ -651,7 +666,7 @@ private fun estiloEstado(item: HistorialItem, rol: Rol): EstiloTarjetaFaena {
         )
         item.estado == EstadoFaena.AUTORIZADA -> EstiloTarjetaFaena(
             etiqueta = "Autorizada",
-            color = Color(0xFF059669),
+            color = AquaVerdeEstado,
             suave = Color(0xFFE5F8F1),
             mensajeOperativo = "Aprobada por Jefatura · Lista para iniciar inmersión.",
             textoBoton = if (esSupervisor) "Iniciar inmersión" else "Ver detalle",
@@ -660,8 +675,8 @@ private fun estiloEstado(item: HistorialItem, rol: Rol): EstiloTarjetaFaena {
         )
         item.estado == EstadoFaena.EN_EJECUCION -> EstiloTarjetaFaena(
             etiqueta = "En curso",
-            color = Color(0xFF0755B8),
-            suave = Color(0xFFE6F0FF),
+            color = AquaAzulAccion,
+            suave = AquaAzulAccionSuave,
             mensajeOperativo = "Inmersión en ejecución · Pendiente de cierre.",
             textoBoton = if (esSupervisor) "Finalizar y cerrar faena" else "Ver seguimiento",
             iconoBoton = Icons.Default.CheckCircle,
@@ -678,7 +693,7 @@ private fun estiloEstado(item: HistorialItem, rol: Rol): EstiloTarjetaFaena {
         )
         item.resultado == ResultadoFaena.REQUIERE_REVISION -> EstiloTarjetaFaena(
             etiqueta = "Requiere revisión",
-            color = Color(0xFFDC2626),
+            color = AquaRojoEstado,
             suave = Color(0xFFFEF2F2),
             mensajeOperativo = "Requiere revisión antes de autorizar.",
             textoBoton = "Revisar solicitud",
@@ -687,7 +702,7 @@ private fun estiloEstado(item: HistorialItem, rol: Rol): EstiloTarjetaFaena {
         )
         item.resultado == ResultadoFaena.OBSERVADO -> EstiloTarjetaFaena(
             etiqueta = "Observada",
-            color = Color(0xFFD97706),
+            color = AquaAmbarEstado,
             suave = Color(0xFFFFF7E6),
             mensajeOperativo = "Faena con observaciones para revisión.",
             textoBoton = "Revisar observaciones",

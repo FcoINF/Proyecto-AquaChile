@@ -11,16 +11,19 @@ import com.duoc.aquaflow.model.EncuestaSalud
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.FormularioAst
 import com.duoc.aquaflow.model.IntentoBloqueado
+import com.duoc.aquaflow.model.InmersionAnterior
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.model.RegistroDecision
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.Usuario
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 interface BorradoresApertura {
     suspend fun guardar(apertura: PreChequeo)
+    suspend fun actualizarAperturaDesdeResumen(apertura: PreChequeo) = guardar(apertura)
     suspend fun registrarBloqueo(apertura: PreChequeo, intento: IntentoBloqueado) = Unit
     suspend fun recuperar(supervisor: String): PreChequeo?
     suspend fun recuperarFaena(supervisor: String): FaenaGuardada? =
@@ -65,6 +68,19 @@ private fun PreChequeo.comoFaenaSinSecciones() =
 class PreChequeoRepository(private val dao: PreChequeoDao) :
     BorradoresApertura, ConsultaAperturas, RegistroFaena, CierreFaenas {
 
+    fun observarUltimaInmersion(apertura: PreChequeo, usuario: Usuario): Flow<InmersionAnterior?> {
+        if (usuario.rol != Rol.SUPERVISOR || apertura.buzoId.isBlank() || apertura.buzoId == "LEGACY-BUZO") {
+            return flowOf(null)
+        }
+        return dao.observarCierresDelBuzo(apertura.buzoId, usuario.nombre, apertura.id).map { cierres ->
+            cierres.mapNotNull { fila ->
+                FaenaCodec.cierreDesde(fila.cierreJson)?.let { cierre ->
+                    InmersionAnterior(fila.id, fila.centroCultivo, cierre.cerradoEn, cierre.mediciones)
+                }
+            }.maxByOrNull { it.cierreRegistradoEn }
+        }
+    }
+
     // Si la apertura no cambió, conserva las secciones ya guardadas. Si cambió, quedan en blanco:
     // es la misma regla que aplica FaenaViewModel en pantalla al editar la apertura.
     // La comparación incluye las condiciones iniciales persistidas.
@@ -72,6 +88,10 @@ class PreChequeoRepository(private val dao: PreChequeoDao) :
         require(apertura.id.isNotBlank() && apertura.supervisorACargo.isNotBlank())
         val nueva = AperturaEntity.desde(apertura, System.currentTimeMillis())
         dao.guardarBorrador(nueva)
+    }
+
+    override suspend fun actualizarAperturaDesdeResumen(apertura: PreChequeo) {
+        dao.guardarBorrador(AperturaEntity.desde(apertura, System.currentTimeMillis()), editarDesdeResumen = true)
     }
 
     override suspend fun recuperar(supervisor: String): PreChequeo? =
@@ -87,6 +107,11 @@ class PreChequeoRepository(private val dao: PreChequeoDao) :
 
     override suspend fun recuperarFaenaPorId(id: String): FaenaGuardada? =
         dao.buscar(id)?.aFaena()
+
+    suspend fun eliminarBorrador(id: String, usuario: Usuario) {
+        require(usuario.rol == Rol.SUPERVISOR) { "Solo el supervisor puede eliminar sus borradores." }
+        dao.eliminarBorrador(id, usuario.nombre)
+    }
 
     override suspend fun guardarChecklist(id: String, checklist: ChecklistFaena) {
         require(id == checklist.idFaena) { "El checklist no corresponde a la faena." }

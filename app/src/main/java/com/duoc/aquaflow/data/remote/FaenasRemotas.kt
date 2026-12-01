@@ -3,6 +3,7 @@ package com.duoc.aquaflow.data.remote
 import android.content.Context
 import android.net.Uri
 import com.duoc.aquaflow.data.local.EvidenciasFotos
+import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,7 +77,8 @@ data class AperturaDatos(
     val condicionesListas: Boolean,
     val embarcacionLista: Boolean?,
     val comunicacionesOperativas: Boolean?,
-    val meteorologia: CondicionesMaritimas? = null
+    val meteorologia: CondicionesMaritimas? = null,
+    val buzoEmergencia: com.duoc.aquaflow.model.FichaBuzo? = null
 ) {
     constructor(apertura: PreChequeo) : this(
         centroCultivo = apertura.centroCultivo,
@@ -96,7 +98,8 @@ data class AperturaDatos(
         condicionesListas = apertura.condicionesListas,
         embarcacionLista = apertura.embarcacionLista,
         comunicacionesOperativas = apertura.comunicacionesOperativas,
-        meteorologia = apertura.meteorologia
+        meteorologia = apertura.meteorologia,
+        buzoEmergencia = apertura.buzoEmergencia
     )
 }
 
@@ -208,6 +211,17 @@ class FaenasRemotas(val url: String) {
     suspend fun listar(): List<AperturaRemota> =
         consultar { api.listar(sesionActiva()) }
 
+    suspend fun ultimaInmersion(apertura: PreChequeo): InmersionAnterior? {
+        if (apertura.buzoId.isBlank() || apertura.buzoId == "LEGACY-BUZO") return null
+        return listar().asSequence()
+            .filter { it.id != apertura.id && it.datos.buzoId == apertura.buzoId }
+            .mapNotNull { anterior ->
+                anterior.cierre?.let { cierre ->
+                    InmersionAnterior(anterior.id, anterior.datos.centroCultivo, cierre.cerradoEn, cierre.mediciones())
+                }
+            }.maxByOrNull { it.cierreRegistradoEn }
+    }
+
     suspend fun cerrar(id: String, cierre: RegistroCierre) {
         val mediciones = requireNotNull(cierre.mediciones)
         consultar { api.cerrar(sesionActiva(), id, CierreRemoto(cierre.duracionMinutos, cierre.observaciones,
@@ -245,28 +259,38 @@ class FaenasRemotas(val url: String) {
         val id = resumen.apertura.id
         val previo = expediente(id)
         if (previo?.publicado == true && previo.operacion == operacion) return@withContext
+        val tareas = requireNotNull(resumen.tareas)
+        check(ReglasSecciones.tareas(tareas) == EstadoSeccion.COMPLETA) {
+            "Registra los riesgos de cada tarea y confirma su revisión."
+        }
         guardar(resumen.apertura)
         val checklist = requireNotNull(resumen.checklist)
         val asignadas = checklist.fotosAsociadasPorEquipo()
+        val reservaId = resumen.apertura.buzoEmergencia?.id
+        val fotosReserva = checklist.fotosDelBuzoReserva(reservaId)
         val inspecciones = EquipoRemoto.entries.map { equipo ->
             val item = checklist.items.single { it.id == equipo.local }
-            val captura = requireNotNull(asignadas[equipo.local]) { "Falta la foto de ${equipo.titulo}." }
-            val metadatos = checklist.metadatosPorFoto[captura]
-            InspeccionRemota(equipo, item.estado, item.notas,
-                metadatos?.coincide.takeIf { metadatos?.referencia != null })
+            requireNotNull(asignadas[equipo.local]) { "Falta la foto de ${equipo.titulo}." }
+            if (reservaId != null) {
+                requireNotNull(fotosReserva[equipo.local]) { "Falta la foto de reserva de ${equipo.titulo}." }
+            }
+            InspeccionRemota(equipo, item.estado, item.notas)
         }
-        val datos = PrechequeoRemoto(inspecciones, SaludRemota(requireNotNull(resumen.encuesta)),
-            AstRemoto(requireNotNull(resumen.ast)), requireNotNull(resumen.tareas).items)
+        val encuesta = requireNotNull(resumen.encuesta)
+        val saludReserva = reservaId?.let {
+            val salud = requireNotNull(encuesta.delBuzoReserva(it)) { "Completa la encuesta del buzo de reserva." }
+            SaludReservaRemota(it, SaludRemota(salud))
+        }
+        val datos = PrechequeoRemoto(inspecciones, SaludRemota(encuesta),
+            AstRemoto(requireNotNull(resumen.ast)), tareas.items, saludReserva)
         val auth = sesionActiva()
         check(previo?.decision == null) { "Jefatura ya registró una decisión para este expediente." }
-        val actual = consultar { api.prechequeo(auth, id, previo?.version ?: 0, false, operacion,
-            datos.copy(checklist = inspecciones.map { it.copy(coincideConReferencia = null) })) }
+        val actual = consultar { api.prechequeo(auth, id, previo?.version ?: 0, false, operacion, datos) }
         var version = actual.version
         for (equipo in EquipoRemoto.entries) {
-            val captura = asignadas.getValue(equipo.local)
-            val referencia = checklist.metadatosPorFoto[captura]?.referencia
-            for (tipo in TipoFoto.entries) {
-                val ruta = if (tipo == TipoFoto.CAPTURA) captura else referencia
+            val archivos = listOf(TipoFoto.CAPTURA to asignadas.getValue(equipo.local),
+                TipoFoto.RESERVA to fotosReserva[equipo.local])
+            for ((tipo, ruta) in archivos) {
                 val existe = actual.fotos.any { it.equipo == equipo && it.tipo == tipo }
                 if (ruta == null) {
                     if (existe) {
@@ -300,22 +324,28 @@ class FaenasRemotas(val url: String) {
             return@withContext DetalleRemoto(FaenaGuardada(ResumenFaena(apertura.local(), null, null, null),
                 cierre = cierre, intentosBloqueados = bloqueos), null, null, emptyList())
         }
-        val rutas = actual.fotos.associateWith { foto ->
+        val aperturaLocal = apertura.local()
+        val rutas = actual.fotos.filter {
+            it.tipo == TipoFoto.CAPTURA || (it.tipo == TipoFoto.RESERVA && aperturaLocal.buzoEmergencia != null)
+        }.associateWith { foto ->
             EvidenciasFotos.descargar(contexto, "$id-${foto.equipo}-${foto.tipo}-${foto.tomadaEn}") {
                 consultar { api.imagen(auth, id, foto.equipo, foto.tipo).use { it.bytes() } }
             }
         }
         val capturas = rutas.filterKeys { it.tipo == TipoFoto.CAPTURA }.mapKeys { it.key.equipo.local }
-        val metadatos = rutas.filterKeys { it.tipo == TipoFoto.CAPTURA }.entries.associate { (foto, ruta) ->
-            ruta to MetadatosFoto(fechaRemota(foto.tomadaEn), foto.responsable,
-                rutas.entries.firstOrNull { it.key.equipo == foto.equipo && it.key.tipo == TipoFoto.REFERENCIA }?.value,
-                actual.prechequeo.checklist.firstOrNull { it.equipo == foto.equipo }?.coincideConReferencia)
+        val fotosReserva = rutas.filterKeys { it.tipo == TipoFoto.RESERVA }.mapKeys { it.key.equipo.local }
+        val metadatos = rutas.entries.associate { (foto, ruta) ->
+            ruta to MetadatosFoto(fechaRemota(foto.tomadaEn), foto.responsable)
         }
         val pre = actual.prechequeo
         val checklist = ChecklistFaena(id, pre.checklist.map {
             ItemEquipamiento(it.equipo.local, it.equipo.titulo, "", it.estado, it.notas.orEmpty())
-        }, capturas.values.toList(), fotosPorEquipo = capturas, metadatosPorFoto = metadatos)
-        val resumen = ResumenFaena(apertura.local(), checklist, pre.ast?.local(), pre.saludInicial?.local(),
+        }, capturas.values + fotosReserva.values, fotosPorEquipo = capturas, metadatosPorFoto = metadatos,
+            buzoReservaId = aperturaLocal.buzoEmergencia?.id, fotosReservaPorEquipo = fotosReserva)
+        val encuesta = pre.saludInicial?.local()?.copy(
+            reserva = pre.saludReserva?.let { EncuestaReserva(it.buzoId, it.encuesta.local()) }
+        )
+        val resumen = ResumenFaena(aperturaLocal, checklist, pre.ast?.local(), encuesta,
             ChecklistTareas(pre.tareas))
         val decision = actual.decision?.let { RegistroDecision(it.resultado, it.motivo.orEmpty(), it.responsable) }
         val inicio = actual.inicio?.let { RegistroInicio(it.responsable, fechaRemota(it.registradaEn)) }

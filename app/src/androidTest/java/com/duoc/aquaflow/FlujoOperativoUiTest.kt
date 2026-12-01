@@ -15,16 +15,17 @@ import org.junit.Test
 class FlujoOperativoUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun tareasExigenDescripcionYConfirmacionYPermitenBorrador() {
+    @Test fun tareasExigenDescripcionRiesgosYConfirmacionYPermitenBorrador() {
         var guardado: ChecklistTareas? = null
         var borrador: ChecklistTareas? = null
         compose.setContent { AquaFlowTheme { TareasScreen("prueba", null, false, null, { guardado = it }, { borrador = it }, {}) } }
         compose.onNodeWithText("Guardar tareas y revisar").performClick()
-        compose.onNodeWithText("Registra y verifica", substring = true).assertExists()
+        compose.onNodeWithText("Agrega al menos una tarea.").assertExists()
         compose.onNodeWithText("Agregar tarea").performScrollTo().performClick()
         compose.onNodeWithText("Tarea 1").performScrollTo().performTextInput("Inspección de red")
         compose.onNodeWithText("Guardar borrador").performClick()
         compose.runOnIdle { assertEquals(EstadoSeccion.BORRADOR, borrador!!.estado); assertNull(guardado) }
+        compose.onNodeWithText("Riesgos asociados").performScrollTo().performTextInput("Enredo con la red")
         compose.onNode(isToggleable()).performScrollTo().performClick()
         compose.onNodeWithText("Guardar tareas y revisar").performClick()
         compose.runOnIdle { assertEquals(EstadoSeccion.COMPLETA, guardado!!.estado); assertTrue(guardado!!.items.single().verificada) }
@@ -43,15 +44,15 @@ class FlujoOperativoUiTest {
                 onIniciar = { faena.value = faena.value.copy(inicio = RegistroInicio("supervisor", 1)) })
         } }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Volver al historial"))
-        compose.onNodeWithText("Cierre faena").assertDoesNotExist()
+        compose.onNodeWithText("Iniciar inmersión").assertDoesNotExist()
         compose.onNodeWithText("Cerrar faena").assertDoesNotExist()
         compose.runOnIdle { faena.value = faena.value.copy(decision = RegistroDecision(Decision.AUTORIZADA, "", "jefe")) }
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Cierre faena"))
-        compose.onNodeWithText("Cierre faena").assertIsEnabled().performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Iniciar inmersión"))
+        compose.onNodeWithText("Iniciar inmersión").assertIsEnabled().performClick()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Cerrar faena"))
         compose.onNodeWithText("Cerrar faena").assertExists()
         compose.onNodeWithText("Presión sistólica de salida").assertExists()
-        compose.onNodeWithText("Cierre faena").assertDoesNotExist()
+        compose.onNodeWithText("Iniciar inmersión").assertDoesNotExist()
     }
 
     @Test fun resultadoRojoDeshabilitaAutorizarPeroPermiteRechazar() {
@@ -67,9 +68,10 @@ class FlujoOperativoUiTest {
             EncuestaSalud(120, 80, 98, emptyList(), NivelSalud.NORMAL),
             tareasCompletas()
         )
+        val vm = ResumenFaenaViewModel().apply { cambiarMotivo("Equipo crítico sin conformidad") }
         compose.setContent {
             AquaFlowTheme {
-                DetalleFaenaScreen(ResumenFaenaViewModel(), FaenaGuardada(resumen), Rol.JEFE, "jefe", {}, {}, {})
+                DetalleFaenaScreen(vm, FaenaGuardada(resumen), Rol.JEFE, "jefe", {}, {}, {})
             }
         }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Autorizar"))

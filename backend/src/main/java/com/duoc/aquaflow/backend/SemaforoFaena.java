@@ -13,6 +13,7 @@ import static com.duoc.aquaflow.backend.ExpedienteDatos.*;
 
 @Component
 public class SemaforoFaena {
+    static final String MENSAJE_RIESGOS_TAREAS = "Registra los riesgos de cada tarea y confirma su revisión.";
     public enum Nivel { VERDE, AMARILLO, ROJO }
     public record Evaluacion(Nivel nivel, List<String> bloqueos, List<String> observaciones) {}
 
@@ -35,7 +36,8 @@ public class SemaforoFaena {
         this.calbucoMin = calbucoMin;
     }
 
-    Evaluacion evaluar(AperturaDatos apertura, ExpedienteDatos datos, Set<Equipo> capturas) {
+    Evaluacion evaluar(AperturaDatos apertura, ExpedienteDatos datos, Set<Equipo> capturas,
+                       Set<Equipo> reservas, boolean exigirRequisitosActuales) {
         var bloqueos = new ArrayList<String>();
         var observaciones = new ArrayList<String>();
         var erroresApertura = validator.validate(apertura).stream()
@@ -60,23 +62,19 @@ public class SemaforoFaena {
             if (item.estado() != EstadoEquipo.PENDIENTE) inspeccionados.add(item.equipo());
             if (item.estado() == EstadoEquipo.NO_CUMPLE) bloqueos.add("Equipo en No cumple: " + item.equipo() + ".");
             if (item.estado() == EstadoEquipo.OBSERVADO) observaciones.add("Equipo observado: " + item.equipo() + ".");
-            if (Boolean.FALSE.equals(item.coincideConReferencia())) {
-                observaciones.add("La captura difiere de la referencia: " + item.equipo() + ".");
-            }
         }
         for (Equipo equipo : Equipo.values()) {
             if (!inspeccionados.contains(equipo)) bloqueos.add("Falta inspección de " + equipo + ".");
             if (!capturas.contains(equipo)) bloqueos.add("Falta foto obligatoria de " + equipo + ".");
+            if (exigirRequisitosActuales && apertura.buzoEmergencia() != null && !reservas.contains(equipo)) {
+                bloqueos.add("Falta la foto del buzo de reserva para " + equipo + ".");
+            }
         }
 
-        var salud = datos.saludInicial();
-        if (salud == null) {
-            bloqueos.add("Falta la encuesta de salud inicial.");
-        } else if (salud.saturacion() < 92 || salud.sistolica() >= 160 || salud.diastolica() >= 100) {
-            bloqueos.add("La encuesta de salud inicial contiene valores críticos.");
-        } else if (salud.saturacion() < 95 || salud.sistolica() >= 140 || salud.diastolica() >= 90
-                || salud.respuestas().contains(false)) {
-            observaciones.add("La encuesta de salud inicial requiere revisión.");
+        evaluarSalud(datos.saludInicial(), "encuesta de salud inicial", bloqueos, observaciones);
+        var saludReserva = datos.saludDelBuzoReserva(apertura);
+        if (saludReserva != null || (exigirRequisitosActuales && apertura.buzoEmergencia() != null)) {
+            evaluarSalud(saludReserva, "encuesta de salud del buzo de reserva", bloqueos, observaciones);
         }
 
         var ast = datos.ast();
@@ -87,11 +85,24 @@ public class SemaforoFaena {
         } else if (ast.requiereNuevoAst() || ast.respuestas().contains(false)) {
             observaciones.add("El AST requiere revisión.");
         }
-        if (datos.tareas().isEmpty() || datos.tareas().stream().anyMatch(tarea -> !tarea.verificada())) {
+        if (exigirRequisitosActuales && !datos.tareasConRiesgosVerificados()) {
+            bloqueos.add(MENSAJE_RIESGOS_TAREAS);
+        } else if (!exigirRequisitosActuales && (datos.tareas().isEmpty() || datos.tareas().stream().anyMatch(tarea -> !tarea.verificada()))) {
             bloqueos.add("Completa la lista de tareas y verifica todos sus ítems.");
         }
 
         Nivel nivel = !bloqueos.isEmpty() ? Nivel.ROJO : observaciones.isEmpty() ? Nivel.VERDE : Nivel.AMARILLO;
         return new Evaluacion(nivel, List.copyOf(bloqueos), List.copyOf(observaciones));
+    }
+
+    private static void evaluarSalud(Salud salud, String etiqueta, List<String> bloqueos, List<String> observaciones) {
+        if (salud == null) {
+            bloqueos.add("Falta la " + etiqueta + ".");
+        } else if (salud.saturacion() < 92 || salud.sistolica() >= 160 || salud.diastolica() >= 100) {
+            bloqueos.add("La " + etiqueta + " contiene valores críticos.");
+        } else if (salud.saturacion() < 95 || salud.sistolica() >= 140 || salud.diastolica() >= 90
+                || salud.respuestas().contains(false)) {
+            observaciones.add("La " + etiqueta + " requiere revisión.");
+        }
     }
 }

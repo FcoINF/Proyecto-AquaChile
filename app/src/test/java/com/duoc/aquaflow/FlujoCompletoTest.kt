@@ -25,7 +25,7 @@ class FlujoCompletoTest {
     @Test fun cicloExigeTareasAutorizacionInicioYSaludDeSalidaSeparada() = runTest {
         val repo = PreChequeoRepository(DaoMemoria())
         preparar(repo)
-        val decision = RegistroDecision(Decision.AUTORIZADA, "", "falso")
+        val decision = RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "falso")
         assertTrue(runCatching { repo.decidir("f1", decision, jefe) }.isFailure)
         repo.guardarTareas("f1", tareasCompletas().copy(estado = EstadoSeccion.BORRADOR))
         assertTrue(runCatching { repo.decidir("f1", decision, jefe) }.isFailure)

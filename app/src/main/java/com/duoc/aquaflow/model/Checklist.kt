@@ -23,7 +23,9 @@ data class ChecklistFaena(
     val fotosEvidencia: List<String> = emptyList(),
     val estado: EstadoSeccion = EstadoSeccion.COMPLETA,
     val fotosPorEquipo: Map<String, String> = emptyMap(),
-    val metadatosPorFoto: Map<String, MetadatosFoto> = emptyMap()
+    val metadatosPorFoto: Map<String, MetadatosFoto> = emptyMap(),
+    val buzoReservaId: String? = null,
+    val fotosReservaPorEquipo: Map<String, String>? = null
 )
 
 data class MetadatosFoto(
@@ -39,5 +41,13 @@ data class MetadatosFoto(
  */
 fun ChecklistFaena.fotosAsociadasPorEquipo(): Map<String, String> =
     fotosPorEquipo.ifEmpty {
-        items.map { it.id }.zip(fotosEvidencia).toMap()
+        val fotosReserva = fotosReservaPorEquipo.orEmpty().values.toSet()
+        items.map { it.id }.zip(fotosEvidencia.filterNot { it in fotosReserva }).toMap()
     }
+
+fun ChecklistFaena.fotosDelBuzoReserva(id: String?): Map<String, String> =
+    if (id != null && id == buzoReservaId) fotosReservaPorEquipo.orEmpty() else emptyMap()
+
+fun ChecklistFaena.fotosDeBuzosAsignados(reservaId: String?): List<String> =
+    if (reservaId == buzoReservaId) fotosEvidencia
+    else fotosEvidencia - fotosReservaPorEquipo.orEmpty().values.toSet()

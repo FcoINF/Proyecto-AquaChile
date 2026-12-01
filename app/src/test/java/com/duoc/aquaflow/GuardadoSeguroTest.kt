@@ -110,7 +110,7 @@ class GuardadoSeguroTest {
     @Test fun supervisorNoPuedeDecidirYJefaturaNoDecideUnaFaenaIncompleta() = runTest {
         val repo = PreChequeoRepository(DaoMemoria())
         repo.guardar(PreChequeo("f1", "Centro", "24/10/2026", "09:00", "Ana", "supervisor"))
-        val decision = RegistroDecision(Decision.AUTORIZADA, "", "nombre falsificado")
+        val decision = RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "nombre falsificado")
         assertTrue(runCatching { repo.decidir("f1", decision, supervisor) }.isFailure)
         assertTrue(runCatching { repo.decidir("f1", decision, Usuario("jefe", "1234", Rol.JEFE)) }.isFailure)
         assertNull(repo.observarFaena("f1", supervisor).first()!!.decision)

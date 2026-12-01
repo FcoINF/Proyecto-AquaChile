@@ -21,5 +21,36 @@ data class PreChequeo(
     val testEsfuerzoVigente: Boolean? = true,
     val vigenciaTestEsfuerzo: String = "31/12/2099",
     val buzoEmergenciaDisponible: Boolean? = true,
-    val meteorologia: CondicionesMaritimas? = null
+    val meteorologia: CondicionesMaritimas? = null,
+    val buzoEmergencia: FichaBuzo? = null
+) {
+    val fichaBuzo: FichaBuzo
+        get() = FichaBuzo(
+            buzoId, buzoAsignado, edadBuzo, imcBuzo, examenPreocupacionalVigente,
+            vigenciaExamenPreocupacional, puntajeCalbuco, testEsfuerzoVigente, vigenciaTestEsfuerzo
+        )
+
+    fun conFichaBuzo(ficha: FichaBuzo) = copy(
+        buzoId = ficha.id,
+        buzoAsignado = ficha.nombre,
+        edadBuzo = ficha.edad,
+        imcBuzo = ficha.imc,
+        examenPreocupacionalVigente = ficha.examenPreocupacionalVigente,
+        vigenciaExamenPreocupacional = ficha.vigenciaExamenPreocupacional,
+        puntajeCalbuco = ficha.puntajeCalbuco,
+        testEsfuerzoVigente = ficha.testEsfuerzoVigente,
+        vigenciaTestEsfuerzo = ficha.vigenciaTestEsfuerzo
+    )
+}
+
+data class FichaBuzo(
+    val id: String = "",
+    val nombre: String = "",
+    val edad: Int = 0,
+    val imc: Double = 0.0,
+    val examenPreocupacionalVigente: Boolean? = null,
+    val vigenciaExamenPreocupacional: String = "",
+    val puntajeCalbuco: Int? = null,
+    val testEsfuerzoVigente: Boolean? = null,
+    val vigenciaTestEsfuerzo: String = ""
 )

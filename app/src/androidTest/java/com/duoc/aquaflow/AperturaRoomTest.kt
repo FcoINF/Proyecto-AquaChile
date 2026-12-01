@@ -66,4 +66,28 @@ class AperturaRoomTest {
             contexto.deleteDatabase(nombre)
         }
     }
+    @Test fun editarAperturaDesdeResumenConservaLasDemasSecciones() = runBlocking {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(contexto, AquaFlowDatabase::class.java).build()
+        try {
+            val repo = PreChequeoRepository(db.preChequeoDao())
+            val apertura = PreChequeo("faena", "Centro", "30/11/2026", "09:30", "Buzo", "supervisor")
+            val tareas = tareasCompletas()
+            repo.guardar(apertura)
+            repo.guardarTareas(apertura.id, tareas)
+
+            val corregida = apertura.copy(imcBuzo = 23.5)
+            repo.actualizarAperturaDesdeResumen(corregida)
+            val resumen = repo.recuperarFaenaPorId(apertura.id)!!.resumen
+            assertEquals(corregida, resumen.apertura)
+            assertEquals(tareas, resumen.tareas)
+
+            val error = runCatching { repo.actualizarAperturaDesdeResumen(corregida.copy(buzoId = "otro")) }
+            assertTrue(error.isFailure)
+            assertEquals(resumen, repo.recuperarFaenaPorId(apertura.id)!!.resumen)
+        } finally {
+            db.close()
+        }
+    }
+
 }

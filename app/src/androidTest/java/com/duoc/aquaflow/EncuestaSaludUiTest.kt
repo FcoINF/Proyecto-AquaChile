@@ -110,7 +110,7 @@ class EncuestaSaludUiTest {
         compose.onNodeWithTag("pregunta-0-no").performScrollTo().performClick()
         val colorNo = compose.onNodeWithTag("pregunta-0-no")
             .captureToImage().toPixelMap().let { it[it.width / 4, it.height / 2] }
-        assertTrue("No debe mostrar un color azul", colorNo.blue > colorNo.red)
+        assertTrue("No debe mostrar un color rojo", colorNo.red > colorNo.green && colorNo.red > colorNo.blue)
     }
 
     @Test

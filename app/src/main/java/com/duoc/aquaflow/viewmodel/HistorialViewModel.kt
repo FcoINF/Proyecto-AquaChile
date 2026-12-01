@@ -19,7 +19,8 @@ data class HistorialUiState(
     val tiempoFondoMinutos: Int = 0,
     val alertasVelocidad: Int = 0,
     val buzosActivos: Int = 0,
-    val aprobadas: Int = 0,
+    val cerradas: Int = 0,
+    val porIniciar: Int = 0,
     val observadas: Int = 0,
     val rechazadas: Int = 0,
     val enCurso: Int = 0,
@@ -43,10 +44,11 @@ class HistorialViewModel(consulta: ConsultaAperturas, usuario: Usuario) : ViewMo
                 tiempoFondoMinutos = lista.sumOf { it.cierre?.mediciones?.tiempoFondoMinutos ?: 0 },
                 alertasVelocidad = items.sumOf { it.alertasVelocidad.size },
                 buzosActivos = items.filter { it.estado == EstadoFaena.EN_EJECUCION }.map { it.buzoAsignado }.filter(String::isNotBlank).distinct().size,
-                aprobadas = items.count { it.estado == EstadoFaena.AUTORIZADA || it.estado == EstadoFaena.CERRADA },
+                cerradas = items.count { it.estado == EstadoFaena.CERRADA },
+                porIniciar = items.count { it.estado == EstadoFaena.AUTORIZADA },
                 observadas = items.count { it.estado == EstadoFaena.PRECHEQUEO && it.resultado == com.duoc.aquaflow.model.ResultadoFaena.OBSERVADO },
                 rechazadas = items.count { it.estado == EstadoFaena.RECHAZADA },
-                enCurso = items.count { it.estado == EstadoFaena.AUTORIZADA || it.estado == EstadoFaena.EN_EJECUCION },
+                enCurso = items.count { it.estado == EstadoFaena.EN_EJECUCION },
                 faenas = items,
                 todasFaenas = items
             )

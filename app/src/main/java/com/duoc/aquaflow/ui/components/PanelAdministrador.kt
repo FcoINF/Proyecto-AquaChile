@@ -40,10 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duoc.aquaflow.domain.GrupoFaena
@@ -53,9 +52,16 @@ import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.ResultadoFaena
+import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
+import com.duoc.aquaflow.ui.theme.AquaAzul
+import com.duoc.aquaflow.ui.theme.AquaAzulAccion
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
+import com.duoc.aquaflow.ui.theme.AquaRojoEstado
+import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
+import com.duoc.aquaflow.ui.theme.AquaVerdeEstado
 
-private val AzulJefatura = Color(0xFF0755B8)
-private val AzulNocheJefatura = Color(0xFF1B2B40)
+private val AzulJefatura = AquaAzulAccion
+private val AzulNocheJefatura = AquaAzul
 private val TextoJefatura = Color(0xFF142233)
 
 @Composable
@@ -63,7 +69,7 @@ fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit
     val grupos = ReglasPanel.agrupar(faenas)
     var seleccionado by rememberSaveable { mutableStateOf(GrupoFaena.ABIERTAS) }
     val seccion = when (seleccionado) {
-        GrupoFaena.ABIERTAS -> "Faenas Abiertas"
+        GrupoFaena.ABIERTAS -> "Pendientes de decisión"
         GrupoFaena.EN_PROCESO -> "Faenas Autorizadas"
         GrupoFaena.RECHAZADAS -> "Faenas Rechazadas"
         GrupoFaena.CERRADAS -> "Faenas Cerradas"
@@ -73,7 +79,8 @@ fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit
         Text("Estado de las faenas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = TextoJefatura)
         Text("Selecciona una tarjeta para consultar y auditar sus faenas en terreno.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF4B5563))
 
-        GrupoFaena.entries.chunked(2).forEach { fila ->
+        val filas = listOf(listOf(GrupoFaena.ABIERTAS)) + GrupoFaena.entries.drop(1).chunked(2)
+        filas.forEach { fila ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
@@ -96,7 +103,7 @@ fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit
             Text(seccion, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = TextoJefatura)
             Text(
                 when (seleccionado) {
-                    GrupoFaena.ABIERTAS -> "Completas por supervisor, a la espera de visado normativo DS 752."
+                    GrupoFaena.ABIERTAS -> "Revisa los expedientes pendientes y sus bloqueos operativos."
                     GrupoFaena.EN_PROCESO -> "Faenas autorizadas que están en agua o en proceso."
                     GrupoFaena.RECHAZADAS -> "Faenas rechazadas por condiciones o controles operativos."
                     GrupoFaena.CERRADAS -> "Bitácora histórica de faenas finalizadas."
@@ -109,7 +116,7 @@ fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit
         val visibles = grupos.getValue(seleccionado)
         if (visibles.isEmpty()) {
             Surface(color = Color.White, shape = RoundedCornerShape(12.dp)) {
-                Text("No hay faenas en esta categoría.", Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF64748B))
+                Text("No hay faenas en esta categoría.", Modifier.fillMaxWidth().padding(16.dp), color = AquaTextoSecundario)
             }
         } else {
             visibles.forEach { faena ->
@@ -131,7 +138,7 @@ private fun TarjetaResumenGrupo(
     val colorTexto = if (elegido) Color.White else TextoJefatura
     val estilo = when (grupo) {
         GrupoFaena.ABIERTAS -> EstiloGrupo(
-            "Abiertas", "Pendientes de decisión", "DECISIÓN", Icons.Default.PendingActions,
+            "Por decidir", "Expedientes por revisar", "DECISIÓN", Icons.Default.PendingActions,
             Color(0xFF1D4ED8), Color(0xFFE8F0FF)
         )
         GrupoFaena.EN_PROCESO -> EstiloGrupo(
@@ -209,10 +216,10 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
     val apertura = faena.resumen.apertura
     val resultado = ReglasDecision.evaluar(faena.resumen).resultado
     val colorBorde = when {
-        grupo == GrupoFaena.RECHAZADAS || resultado == ResultadoFaena.REQUIERE_REVISION -> Color(0xFFDC2626)
-        resultado == ResultadoFaena.OBSERVADO -> Color(0xFFF59E0B)
-        grupo == GrupoFaena.EN_PROCESO || grupo == GrupoFaena.CERRADAS -> Color(0xFF059669)
-        else -> Color(0xFF08A879)
+        grupo == GrupoFaena.RECHAZADAS || resultado == ResultadoFaena.REQUIERE_REVISION -> AquaRojoEstado
+        resultado == ResultadoFaena.OBSERVADO -> AquaAmbarEstado
+        grupo == GrupoFaena.EN_PROCESO || grupo == GrupoFaena.CERRADAS -> AquaVerdeEstado
+        else -> AquaAzulAccion
     }
     val progreso = ReglasSecciones.estados(faena.resumen).values.count { it == com.duoc.aquaflow.model.EstadoSeccion.COMPLETA }
     val salud = faena.resumen.encuesta
@@ -241,35 +248,33 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
         Column(Modifier.fillMaxWidth().padding(start = 13.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = Color(0xFF182B3A), shape = RoundedCornerShape(4.dp)) {
-                            Text("FAENA #$codigo", Modifier.padding(horizontal = 5.dp, vertical = 3.dp), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Surface(color = Color(0xFFE6F0FF), shape = RoundedCornerShape(4.dp)) {
-                            Text(centro.takeLast(24), Modifier.padding(horizontal = 5.dp, vertical = 3.dp), color = TextoJefatura, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Surface(color = AquaAzul, shape = RoundedCornerShape(4.dp)) {
+                            Text("FAENA #$codigo", Modifier.padding(horizontal = 5.dp, vertical = 3.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Surface(color = colorBorde.copy(alpha = 0.12f), shape = RoundedCornerShape(5.dp)) {
-                        Text("● Paso $progreso/5", Modifier.padding(horizontal = 5.dp, vertical = 4.dp), color = colorBorde, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("● Paso $progreso/5", Modifier.padding(horizontal = 5.dp, vertical = 4.dp), color = colorBorde, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                Text(centro, style = MaterialTheme.typography.bodyMedium, color = TextoJefatura)
                 Text(nombreTarea, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextoJefatura)
 
                 Surface(color = Color(0xFFEEF3FF), shape = RoundedCornerShape(6.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text("BUZO ESPECIALISTA", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4B5563))
-                                Text(apertura.buzoAsignado.ifBlank { "Buzo por asignar" }, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextoJefatura, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("BUZO ESPECIALISTA", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4B5563))
+                                Text(apertura.buzoAsignado.ifBlank { "Buzo por asignar" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextoJefatura)
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("SUPERVISOR DE BUCEO", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4B5563))
-                                Text(apertura.supervisorACargo.ifBlank { "Supervisor por asignar" }, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextoJefatura, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("SUPERVISOR DE BUCEO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4B5563))
+                                Text(apertura.supervisorACargo.ifBlank { "Supervisor por asignar" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextoJefatura)
                             }
                         }
                         salud?.let {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(13.dp))
-                                Text("SpO₂ ${it.saturacion}% • PA ${it.sistolica}/${it.diastolica}", color = Color(0xFF059669), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = AquaTextoSecundario, modifier = Modifier.size(16.dp))
+                                Text("SpO₂ ${it.saturacion}% • PA ${it.sistolica}/${it.diastolica}", color = AquaTextoSecundario, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -294,7 +299,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
                                     if (fotos > 0 && resultado == ResultadoFaena.OBSERVADO) append(" • ")
                                     if (resultado == ResultadoFaena.OBSERVADO) append("Presenta observaciones para revisión")
                                 },
-                                fontSize = 8.sp,
+                                fontSize = 12.sp,
                                 color = TextoJefatura
                             )
                         }
@@ -320,7 +325,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
                     ) {
                         Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(5.dp))
-                        Text("Revisar Detalle de Operación", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text("Revisar Detalle de Operación", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
         }
@@ -330,7 +335,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
 @Composable
 private fun ValorOperativo(titulo: String, valor: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text(titulo.uppercase(), fontSize = 7.sp, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(valor, fontSize = 10.sp, color = TextoJefatura, fontWeight = FontWeight.Bold)
+        Text(titulo.uppercase(), fontSize = 12.sp, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(valor, fontSize = 12.sp, color = TextoJefatura, fontWeight = FontWeight.Bold)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.ui.components.AquaSectionCard
+import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.EstadoChip
 import com.duoc.aquaflow.viewmodel.DetalleAperturaUiState
 
@@ -20,9 +21,10 @@ fun DetalleAperturaScreen(
     onReintentar: () -> Unit
 ) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Detalle de apertura") }, navigationIcon = {
-            TextButton(onClick = onVolver) { Text("Volver") }
-        })
+        BarraFaena(
+            titulo = "Detalle de apertura",
+            onVolver = onVolver
+        )
     }) { padding ->
         Column(
             modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),

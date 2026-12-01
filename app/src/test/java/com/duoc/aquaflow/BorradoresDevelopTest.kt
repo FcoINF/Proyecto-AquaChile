@@ -86,7 +86,7 @@ class BorradoresDevelopTest {
         assertEquals(1, guardados)
         vm.registrarChecklist(c)
         advanceUntilIdle()
-        repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "", "jefe"), Usuario("jefe", "1234", Rol.JEFE))
+        repo.decidir("f1", RegistroDecision(Decision.AUTORIZADA, "Expediente revisado", "jefe"), Usuario("jefe", "1234", Rol.JEFE))
         vm.cargarFaena("f1")
         advanceUntilIdle()
         vm.guardarBorradorEncuesta(e)

@@ -3,12 +3,13 @@ package com.duoc.aquaflow.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.duoc.aquaflow.model.FaenaGuardada
+import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.CondicionesMaritimas
 import com.google.gson.Gson
 
-private val gsonMeteorologia = Gson()
+private val gsonApertura = Gson()
 
 // Una fila por faena: la apertura en columnas y cada sección (checklist, AST, salud, decisión)
 // como texto JSON. Una sección en null significa que todavía no se registra.
@@ -42,7 +43,9 @@ data class AperturaEntity(
     val tareasJson: String? = null,
     val inicioJson: String? = null,
     val intentosBloqueadosJson: String = "[]",
-    val meteorologiaJson: String? = null
+    val meteorologiaJson: String? = null,
+    val planInmersionJson: String? = null, // Conserva los datos de instalaciones que ya usaron el formulario.
+    val buzoEmergenciaJson: String? = null
 ) {
     fun aModelo() = PreChequeo(
         id, centroCultivo, fecha, hora, buzoAsignado, supervisorACargo,
@@ -50,7 +53,8 @@ data class AperturaEntity(
         centroId, buzoId, edadBuzo, imcBuzo, examenPreocupacionalVigente,
         vigenciaExamenPreocupacional, puntajeCalbuco, testEsfuerzoVigente,
         vigenciaTestEsfuerzo, buzoEmergenciaDisponible,
-        meteorologiaJson?.let { gsonMeteorologia.fromJson(it, CondicionesMaritimas::class.java) }
+        meteorologiaJson?.let { gsonApertura.fromJson(it, CondicionesMaritimas::class.java) },
+        buzoEmergenciaJson?.let { gsonApertura.fromJson(it, FichaBuzo::class.java) }
     )
 
     fun aFaena() = FaenaGuardada(
@@ -76,7 +80,8 @@ data class AperturaEntity(
             apertura.examenPreocupacionalVigente, apertura.vigenciaExamenPreocupacional,
             apertura.puntajeCalbuco, apertura.testEsfuerzoVigente, apertura.vigenciaTestEsfuerzo,
             apertura.buzoEmergenciaDisponible, actualizadoEn,
-            meteorologiaJson = apertura.meteorologia?.let(gsonMeteorologia::toJson)
+            meteorologiaJson = apertura.meteorologia?.let(gsonApertura::toJson),
+            buzoEmergenciaJson = apertura.buzoEmergencia?.let(gsonApertura::toJson)
         )
     }
 }
@@ -91,4 +96,4 @@ internal fun AperturaEntity.mismosDatosQue(otra: AperturaEntity) =
         vigenciaExamenPreocupacional == otra.vigenciaExamenPreocupacional &&
         puntajeCalbuco == otra.puntajeCalbuco && testEsfuerzoVigente == otra.testEsfuerzoVigente &&
         vigenciaTestEsfuerzo == otra.vigenciaTestEsfuerzo &&
-        buzoEmergenciaDisponible == otra.buzoEmergenciaDisponible
+        buzoEmergenciaDisponible == otra.buzoEmergenciaDisponible && buzoEmergenciaJson == otra.buzoEmergenciaJson

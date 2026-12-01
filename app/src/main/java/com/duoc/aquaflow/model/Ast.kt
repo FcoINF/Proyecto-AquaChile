@@ -4,11 +4,13 @@ package com.duoc.aquaflow.model
 // el resultado pasa a "Requiere revisión".
 class PreguntaAst(val texto: String, val critica: Boolean)
 
+val PREGUNTA_AST_CONDICIONES = PreguntaAst("¿Las condiciones ambientales (viento, oleaje, visibilidad) son aptas?", true)
+
 // Contenido ficticio de ejemplo: si el cliente cambia el AST, solo se edita esta lista.
 val PREGUNTAS_AST = listOf(
     PreguntaAst("¿El equipo fue informado de los riesgos de la tarea?", true),
     PreguntaAst("¿El plan de emergencia y el buzo de emergencia están definidos?", true),
-    PreguntaAst("¿Las condiciones ambientales (viento, oleaje, visibilidad) son aptas?", true),
+    PREGUNTA_AST_CONDICIONES,
     PreguntaAst("¿El sistema de comunicación está operativo?", false),
     PreguntaAst("¿Se delimitó y señalizó el área de trabajo?", false)
 )
