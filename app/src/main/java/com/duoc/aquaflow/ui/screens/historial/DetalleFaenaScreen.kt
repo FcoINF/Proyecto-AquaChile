@@ -1,5 +1,8 @@
 package com.duoc.aquaflow.ui.screens.historial
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,11 +26,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,8 +59,13 @@ import com.duoc.aquaflow.ui.theme.AquaAzul
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaVerde
 import com.duoc.aquaflow.ui.theme.SemaforoAmarillo
+import com.duoc.aquaflow.util.FaenaPdfGenerator
 import com.duoc.aquaflow.viewmodel.MeteorologiaUi
 import com.duoc.aquaflow.viewmodel.ResumenFaenaViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -96,6 +106,8 @@ fun DetalleFaenaScreen(
     familiaTablas: FamiliaTablas? = null
 ) {
     val ui by vm.ui.collectAsState()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val resumen = faena.resumen
     val apertura = resumen.apertura
     val decision = faena.decision
@@ -134,6 +146,53 @@ fun DetalleFaenaScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { CabeceraFaena(faena, expedienteRemoto) }
+            item {
+                Button(
+                    onClick = {
+                        coroutineScope.launch {
+                            try {
+                                val uri = withContext(Dispatchers.IO) {
+                                    FaenaPdfGenerator.generar(context, faena)
+                                }
+                                Toast.makeText(
+                                    context,
+                                    "Informe descargado en Descargas.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/pdf")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(
+                                        context,
+                                        "El informe está en Descargas, pero no hay un visor de PDF instalado.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            } catch (error: IOException) {
+                                Toast.makeText(
+                                    context,
+                                    error.message ?: "No se pudo generar el informe PDF.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } catch (error: SecurityException) {
+                                Toast.makeText(
+                                    context,
+                                    error.message ?: "No se pudo guardar el informe en Descargas.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !ocupado
+                ) {
+                    Text("Descargar informe PDF")
+                }
+            }
 
             if (faltantes.isNotEmpty()) {
                 item {
