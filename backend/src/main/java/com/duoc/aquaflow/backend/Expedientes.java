@@ -66,12 +66,11 @@ class Expedientes {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada equipo debe aparecer una sola vez.");
             }
         }
-        var fotos = fotos(id);
-        for (Inspeccion inspeccion : datos.checklist()) {
-            if (inspeccion.coincideConReferencia() != null) {
-                exigir(tieneFoto(fotos, inspeccion.equipo(), TipoFoto.CAPTURA)
-                                && tieneFoto(fotos, inspeccion.equipo(), TipoFoto.REFERENCIA),
-                        "La comparación requiere una captura y una referencia para " + inspeccion.equipo() + ".");
+        if (publicar && apertura.datos().buzoEmergencia() != null) {
+            exigir(datos.saludDelBuzoReserva(apertura.datos()) != null, "Falta la encuesta de salud del buzo de reserva.");
+            var reservas = equiposConFoto(fotos(id), TipoFoto.RESERVA);
+            for (Equipo equipo : Equipo.values()) {
+                exigir(reservas.contains(equipo), "Falta la foto del buzo de reserva para " + equipo + ".");
             }
         }
         if (anterior == null) {
@@ -241,7 +240,7 @@ class Expedientes {
                 """).param("id", id).param("equipo", equipo.name()).param("tipo", tipo.name())
                 .param("formato", formato).param("fecha", foto.tomadaEn()).param("responsable", supervisor)
                 .param("imagen", bytes).update();
-        invalidarComparacion(id, fila.datos(), equipo);
+        incrementarVersion(id);
         return foto;
     }
 
@@ -254,14 +253,12 @@ class Expedientes {
         int eliminadas = jdbc.sql("DELETE FROM evidencias_faena WHERE faena = :id AND equipo = :equipo AND tipo = :tipo")
                 .param("id", id).param("equipo", equipo.name()).param("tipo", tipo.name()).update();
         if (eliminadas == 0) throw noEncontrado("Fotografía no encontrada.");
-        invalidarComparacion(id, fila.datos(), equipo);
+        incrementarVersion(id);
     }
 
     private SemaforoFaena.Evaluacion evaluar(Faenas.Apertura apertura, Fila fila, List<Foto> fotos) {
-        var capturas = EnumSet.noneOf(Equipo.class);
-        fotos.stream().filter(foto -> foto.tipo() == TipoFoto.CAPTURA)
-                .forEach(foto -> capturas.add(foto.equipo()));
-        return semaforo.evaluar(apertura.datos(), fila.datos(), capturas, fila.decision() == null);
+        return semaforo.evaluar(apertura.datos(), fila.datos(), equiposConFoto(fotos, TipoFoto.CAPTURA),
+                equiposConFoto(fotos, TipoFoto.RESERVA), fila.decision() == null);
     }
 
     private void bloquearSiCorresponde(UUID id, String operacion, String responsable, SemaforoFaena.Evaluacion evaluacion) {
@@ -330,11 +327,8 @@ class Expedientes {
                 .param("id", id).param("contenido", codificar(datos)).update();
     }
 
-    private void invalidarComparacion(UUID id, ExpedienteDatos datos, Equipo equipo) {
-        var checklist = datos.checklist().stream()
-                .map(i -> i.equipo() == equipo ? new Inspeccion(i.equipo(), i.estado(), i.notas(), null) : i)
-                .toList();
-        actualizarDatos(id, new ExpedienteDatos(checklist, datos.saludInicial(), datos.ast(), datos.tareas(), datos.planInmersion()));
+    private void incrementarVersion(UUID id) {
+        jdbc.sql("UPDATE expedientes SET version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
     private String codificar(Object datos) {
@@ -354,8 +348,10 @@ class Expedientes {
         }
     }
 
-    private static boolean tieneFoto(List<Foto> fotos, Equipo equipo, TipoFoto tipo) {
-        return fotos.stream().anyMatch(f -> f.equipo() == equipo && f.tipo() == tipo);
+    private static EnumSet<Equipo> equiposConFoto(List<Foto> fotos, TipoFoto tipo) {
+        var equipos = EnumSet.noneOf(Equipo.class);
+        fotos.stream().filter(foto -> foto.tipo() == tipo).forEach(foto -> equipos.add(foto.equipo()));
+        return equipos;
     }
 
     private static void verificarVersion(Fila fila, long version) {

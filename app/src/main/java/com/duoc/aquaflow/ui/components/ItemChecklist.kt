@@ -16,6 +16,10 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,7 +39,11 @@ fun ItemChecklist(
     fotoCapturada: Boolean = false,
     onEstadoCambiado: (EstadoEquipo) -> Unit,
     onTomarFoto: (() -> Unit)? = null,
-    mostrarEstados: Boolean = true
+    mostrarEstados: Boolean = true,
+    buzoTitular: String = "",
+    buzoReserva: String? = null,
+    fotoReservaCapturada: Boolean = false,
+    onTomarFotoReserva: (() -> Unit)? = null
 ) {
     val categoriaTexto = item.categoria.ifBlank {
         when (item.id) {
@@ -226,39 +234,79 @@ fun ItemChecklist(
             }
 
             if (onTomarFoto != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onTomarFoto,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (fotoCapturada) Color(0xFF86D7BD) else Color(0xFF94A3B8)
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (fotoCapturada) Color(0xFF047857) else AquaAzulAccion
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        if (fotoCapturada) "Evidencia fotográfica capturada" else "Agregar evidencia fotográfica",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (fotoCapturada) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = "Fotografía capturada",
-                            modifier = Modifier.size(20.dp),
-                            tint = Color(0xFF059669)
-                        )
-                    }
-                }
+                BotonEvidenciaEquipo(
+                    buzoTitular, fotoCapturada, onTomarFoto,
+                    buzoReserva, fotoReservaCapturada, onTomarFotoReserva
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun BotonEvidenciaEquipo(
+    titular: String,
+    fotoTitular: Boolean,
+    onFotoTitular: () -> Unit,
+    reserva: String?,
+    fotoReserva: Boolean,
+    onFotoReserva: (() -> Unit)?
+) {
+    val total = if (reserva == null) 1 else 2
+    val capturadas = (if (fotoTitular) 1 else 0) + (if (reserva != null && fotoReserva) 1 else 0)
+    val completas = capturadas == total
+    val color = when {
+        completas -> Color(0xFF047857)
+        capturadas == 0 -> Color(0xFFB91C1C)
+        else -> Color(0xFF92400E)
+    }
+    val etiquetaTitular = titular.takeIf(String::isNotBlank)?.let { "Buzo técnico · $it" } ?: "Buzo técnico"
+    val etiquetaReserva = reserva?.let { "Buzo de reserva · $it" }
+    var elegir by rememberSaveable { mutableStateOf(false) }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = {
+            when {
+                !fotoTitular || reserva == null -> onFotoTitular()
+                !fotoReserva -> onFotoReserva?.invoke()
+                else -> elegir = true
+            }
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, color),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Icon(if (completas) Icons.Default.CheckCircle else Icons.Default.PhotoCamera, contentDescription = null)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (completas) "Volver a tomar foto" else "Tomar foto",
+                style = MaterialTheme.typography.labelLarge
+            )
+            if (!completas) {
+                Text(
+                    if (fotoTitular) etiquetaReserva.orEmpty() else etiquetaTitular,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("$capturadas de $total", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+    if (elegir && etiquetaReserva != null && onFotoReserva != null) {
+        AlertDialog(
+            onDismissRequest = { elegir = false },
+            title = { Text("¿Qué foto quieres volver a tomar?") },
+            text = {
+                Column {
+                    TextButton(onClick = { elegir = false; onFotoTitular() }) { Text(etiquetaTitular) }
+                    TextButton(onClick = { elegir = false; onFotoReserva() }) { Text(etiquetaReserva) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { elegir = false }) { Text("Cancelar") } }
+        )
     }
 }
 

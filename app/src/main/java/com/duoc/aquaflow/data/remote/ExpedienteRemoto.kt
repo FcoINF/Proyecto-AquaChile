@@ -11,10 +11,10 @@ internal enum class EquipoRemoto(val local: String, val titulo: String) {
     CENSUS("4", "Dispositivo Census")
 }
 
-internal enum class TipoFoto { CAPTURA, REFERENCIA }
+internal enum class TipoFoto { CAPTURA, RESERVA, REFERENCIA }
 internal data class FotoRemota(val equipo: EquipoRemoto, val tipo: TipoFoto, val tomadaEn: String, val responsable: String)
 internal data class InspeccionRemota(
-    val equipo: EquipoRemoto, val estado: EstadoEquipo, val notas: String?, val coincideConReferencia: Boolean?
+    val equipo: EquipoRemoto, val estado: EstadoEquipo, val notas: String?
 )
 internal data class SaludRemota(val sistolica: Int, val diastolica: Int, val saturacion: Int, val respuestas: List<Boolean>) {
     constructor(salud: EncuestaSalud) : this(salud.sistolica, salud.diastolica, salud.saturacion,
@@ -39,8 +39,11 @@ internal data class AstRemoto(
 }
 
 internal data class PrechequeoRemoto(
-    val checklist: List<InspeccionRemota>, val saludInicial: SaludRemota?, val ast: AstRemoto?, val tareas: List<TareaFaena>
+    val checklist: List<InspeccionRemota>, val saludInicial: SaludRemota?, val ast: AstRemoto?, val tareas: List<TareaFaena>,
+    val saludReserva: SaludReservaRemota? = null
 )
+
+internal data class SaludReservaRemota(val buzoId: String, val encuesta: SaludRemota)
 internal data class SolicitudDecision(val resultado: Decision, val motivo: String)
 internal data class DecisionRemota(val resultado: Decision, val motivo: String?, val responsable: String)
 internal data class InicioRemoto(val registradaEn: String, val responsable: String)
@@ -72,5 +75,5 @@ internal fun AperturaRemota.local() = datos.run {
     PreChequeo(id, centroCultivo, fecha, hora, buzoAsignado, supervisorACargo, condicionesListas,
         embarcacionLista, comunicacionesOperativas, centroId, buzoId, edadBuzo, imcBuzo,
         examenPreocupacionalVigente, vigenciaExamenPreocupacional, puntajeCalbuco, testEsfuerzoVigente,
-        vigenciaTestEsfuerzo.orEmpty(), buzoEmergenciaDisponible, meteorologia)
+        vigenciaTestEsfuerzo.orEmpty(), buzoEmergenciaDisponible, meteorologia, buzoEmergencia)
 }

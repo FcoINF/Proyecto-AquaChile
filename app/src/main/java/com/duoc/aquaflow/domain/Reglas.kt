@@ -1,6 +1,7 @@
 package com.duoc.aquaflow.domain
 
 import com.duoc.aquaflow.model.NivelSalud
+import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.PreChequeo
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
@@ -35,18 +36,37 @@ object Reglas {
             "Ingresa una hora válida con formato HH:mm"
         apertura.buzoId.isBlank() -> "Selecciona un buzo identificado"
         apertura.buzoAsignado.isBlank() -> "Ingresa el nombre del buzo"
-        apertura.edadBuzo !in 18..80 -> "Ingresa una edad válida para el buzo"
-        apertura.imcBuzo !in 10.0..60.0 -> "Ingresa un IMC válido para el buzo"
-        apertura.examenPreocupacionalVigente != true ||
-            !vigenteEn(apertura.vigenciaExamenPreocupacional, apertura.fecha) ->
+        else -> errorFichaBuzo(apertura.fichaBuzo, apertura.fecha)
+            ?: errorBuzoEmergencia(apertura)
+            ?: errorCondicionesApertura(apertura)
+    }
+
+    private fun errorFichaBuzo(ficha: FichaBuzo, fecha: String): String? = when {
+        ficha.edad !in 18..80 -> "Ingresa una edad válida para el buzo"
+        ficha.imc !in 10.0..60.0 -> "Ingresa un IMC válido para el buzo"
+        ficha.examenPreocupacionalVigente != true ||
+            !vigenteEn(ficha.vigenciaExamenPreocupacional, fecha) ->
             "El examen preocupacional debe estar vigente a la fecha de la faena"
-        apertura.puntajeCalbuco !in 0..100 -> "Ingresa un puntaje Calbuco entre 0 y 100"
-        apertura.edadBuzo > 45 && (apertura.testEsfuerzoVigente != true ||
-            !vigenteEn(apertura.vigenciaTestEsfuerzo, apertura.fecha)) ->
+        ficha.puntajeCalbuco !in 0..100 -> "Ingresa un puntaje Calbuco entre 0 y 100"
+        ficha.edad > 45 && (ficha.testEsfuerzoVigente != true ||
+            !vigenteEn(ficha.vigenciaTestEsfuerzo, fecha)) ->
             "Bloqueo de seguridad: los buzos mayores de 45 años requieren un test de esfuerzo vigente"
-        apertura.testEsfuerzoVigente == true &&
-            !vigenteEn(apertura.vigenciaTestEsfuerzo, apertura.fecha) ->
+        ficha.testEsfuerzoVigente == true && !vigenteEn(ficha.vigenciaTestEsfuerzo, fecha) ->
             "La vigencia del test de esfuerzo debe cubrir la fecha de la faena"
+        else -> null
+    }
+
+    private fun errorBuzoEmergencia(apertura: PreChequeo): String? {
+        val emergencia = apertura.buzoEmergencia ?: return null
+        return when {
+            emergencia.id.isBlank() || emergencia.nombre.isBlank() -> "Selecciona un buzo de emergencia identificado"
+            emergencia.id == apertura.buzoId || emergencia.nombre == apertura.buzoAsignado ->
+                "Asigna personas distintas como buzo técnico y buzo de emergencia"
+            else -> errorFichaBuzo(emergencia, apertura.fecha)?.let { "Buzo de emergencia: $it" }
+        }
+    }
+
+    private fun errorCondicionesApertura(apertura: PreChequeo): String? = when {
         apertura.buzoEmergenciaDisponible != true ->
             "Confirma que el buzo de emergencia está disponible y apto"
         apertura.supervisorACargo.isBlank() -> "Falta el supervisor a cargo"
@@ -56,9 +76,12 @@ object Reglas {
     }
 
     fun bloqueoTestEsfuerzo(apertura: PreChequeo): String? =
-        if (apertura.edadBuzo > 45 && (apertura.testEsfuerzoVigente != true ||
-                !vigenteEn(apertura.vigenciaTestEsfuerzo, apertura.fecha))) {
-            "Buzo de ${apertura.edadBuzo} años: se exige test de esfuerzo vigente para abrir la faena."
+        bloqueoTestEsfuerzo(apertura.fichaBuzo, apertura.fecha)
+
+    fun bloqueoTestEsfuerzo(ficha: FichaBuzo, fecha: String): String? =
+        if (ficha.edad > 45 && (ficha.testEsfuerzoVigente != true ||
+                !vigenteEn(ficha.vigenciaTestEsfuerzo, fecha))) {
+            "Buzo de ${ficha.edad} años: se exige test de esfuerzo vigente para abrir la faena."
         } else null
 
     private fun vigenteEn(vigencia: String, fechaFaena: String): Boolean {

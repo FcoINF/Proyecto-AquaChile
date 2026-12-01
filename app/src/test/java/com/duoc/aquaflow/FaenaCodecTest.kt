@@ -62,6 +62,18 @@ class FaenaCodecTest {
         assertEquals(original, FaenaCodec.encuestaDesde(FaenaCodec.encuestaATexto(original)))
     }
 
+    @Test fun borradorDeReservaConservaSusMedicionesYSeVinculaAlBuzoAsignado() {
+        val reserva = EncuestaSalud(116, 0, 98, emptyList(), NivelSalud.NORMAL, EstadoSeccion.BORRADOR)
+        val titular = EncuestaSalud(128, 84, 96, emptyList(), NivelSalud.NORMAL)
+        val original = titular.copy(reserva = com.duoc.aquaflow.model.EncuestaReserva("BUZO-2", reserva))
+        val recuperada = FaenaCodec.encuestaDesde(FaenaCodec.encuestaATexto(original))!!
+
+        assertEquals(original, recuperada)
+        assertEquals(reserva, recuperada.delBuzoReserva("BUZO-2"))
+        assertNull(recuperada.delBuzoReserva("BUZO-3"))
+        assertEquals(EstadoSeccion.BORRADOR, com.duoc.aquaflow.domain.ReglasSecciones.encuesta(recuperada, "BUZO-2"))
+    }
+
     @Test fun decisionVuelveIgual() {
         val original = RegistroDecision(Decision.RECHAZADA, "Falla en el compresor", "jefe")
         assertEquals(original, FaenaCodec.decisionDesde(FaenaCodec.decisionATexto(original)))

@@ -39,9 +39,10 @@ fun AquaSectionCard(
     collapsible: Boolean = false,
     centered: Boolean = false,
     onEdit: (() -> Unit)? = null,
+    initiallyExpanded: Boolean = !collapsible,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var expanded by rememberSaveable(title, collapsible) { mutableStateOf(!collapsible) }
+    var expanded by rememberSaveable(title, collapsible) { mutableStateOf(initiallyExpanded) }
     val alignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     val textAlign = if (centered) TextAlign.Center else TextAlign.Start
     Card(

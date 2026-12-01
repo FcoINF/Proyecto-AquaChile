@@ -72,6 +72,8 @@ fun EditorResumenFaena(seccion: SeccionResumen, faena: FaenaViewModel, onCerrar:
                 checklistInicial = ui.checklist,
                 centroCultivo = apertura.centroCultivo,
                 supervisor = apertura.supervisorACargo,
+                buzoTitular = apertura.buzoAsignado,
+                buzoReserva = apertura.buzoEmergencia,
                 onGuardar = { faena.registrarChecklist(it, desdeResumen = true, alGuardar = onCerrar) },
                 onGuardarBorrador = {},
                 onVolver = cerrar,
@@ -94,10 +96,19 @@ fun EditorResumenFaena(seccion: SeccionResumen, faena: FaenaViewModel, onCerrar:
                 )
             }
             SeccionResumen.SALUD -> {
-                val vm: EncuestaSaludViewModel = viewModel()
+                val vm: EncuestaSaludViewModel = viewModel(key = "salud-resumen-${apertura.id}")
                 LaunchedEffect(vm) { ui.encuesta?.let(vm::cargar) }
+                val reserva = apertura.buzoEmergencia
+                val vmReserva: EncuestaSaludViewModel? = if (reserva != null) {
+                    viewModel(key = "salud-reserva-resumen-${apertura.id}-${reserva.id}")
+                } else null
+                LaunchedEffect(vmReserva) {
+                    ui.encuesta?.delBuzoReserva(reserva?.id)?.let { vmReserva?.cargar(it) }
+                }
                 EncuestaSaludScreen(
                     vm = vm,
+                    vmReserva = vmReserva,
+                    buzoReserva = reserva,
                     buzo = apertura.buzoAsignado,
                     centroCultivo = apertura.centroCultivo,
                     ocupado = ui.ocupado,

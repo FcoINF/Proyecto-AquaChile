@@ -441,6 +441,8 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                     vm = checklistVm,
                     centroCultivo = ui.apertura.centroCultivo,
                     supervisor = ui.apertura.supervisorACargo,
+                    buzoTitular = ui.apertura.buzoAsignado,
+                    buzoReserva = ui.apertura.buzoEmergencia,
                     mensaje = ui.mensaje,
                     onBloqueo = { faena.registrarBloqueo("Continuar desde checklist", it) },
                     onGuardar = { checklist ->
@@ -466,9 +468,19 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 LaunchedEffect(saludVm, ui.encuesta) {
                     ui.encuesta?.let(saludVm::cargar)
                 }
+                val reserva = ui.apertura.buzoEmergencia
+                val saludReservaVm: EncuestaSaludViewModel? = if (reserva != null) viewModel(
+                    viewModelStoreOwner = graphEntry,
+                    key = "salud-reserva-${ui.apertura.id}-${ui.revisionFormularios}-${reserva.id}"
+                ) else null
+                LaunchedEffect(saludReservaVm, ui.encuesta) {
+                    ui.encuesta?.delBuzoReserva(reserva?.id)?.let { saludReservaVm?.cargar(it) }
+                }
 
                 EncuestaSaludScreen(
                     vm = saludVm,
+                    vmReserva = saludReservaVm,
+                    buzoReserva = reserva,
                     ocupado = ui.ocupado, errorExterno = ui.error,
                     buzo = ui.apertura.buzoAsignado.ifBlank { "Buzo por asignar" },
                     centroCultivo = ui.apertura.centroCultivo,

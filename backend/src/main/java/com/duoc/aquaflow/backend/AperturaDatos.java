@@ -1,6 +1,7 @@
 package com.duoc.aquaflow.backend;
 
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -35,22 +36,46 @@ public record AperturaDatos(
         @NotNull @AssertTrue(message = "Confirma la verificación meteorológica.") Boolean condicionesListas,
         @NotNull @AssertTrue(message = "Confirma la disponibilidad de la embarcación.") Boolean embarcacionLista,
         @NotNull @AssertTrue(message = "Confirma que las comunicaciones están operativas.") Boolean comunicacionesOperativas,
-        CondicionesMaritimas meteorologia) {
+        CondicionesMaritimas meteorologia,
+        @Valid FichaBuzo buzoEmergencia) {
 
     public record CondicionesMaritimas(double latitudModelo, double longitudModelo, long consultadaEn,
             long horaModelo, Double alturaOla, Double periodoOla, Double direccionOla,
             Double temperaturaSuperficial) {}
+
+    public record FichaBuzo(
+            @NotBlank @Size(max = 80) String id,
+            @NotBlank @Size(max = 120) String nombre,
+            @NotNull @Min(18) @Max(80) Integer edad,
+            @NotNull @DecimalMin("10.0") @DecimalMax("60.0") Double imc,
+            @NotNull @Min(0) @Max(100) Integer puntajeCalbuco,
+            @NotNull @AssertTrue Boolean examenPreocupacionalVigente,
+            @NotBlank @Size(max = 10) String vigenciaExamenPreocupacional,
+            Boolean testEsfuerzoVigente,
+            @Size(max = 10) String vigenciaTestEsfuerzo) {}
 
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT);
 
     void validarVigencias() {
         LocalDate dia = fechaOError(fecha, "Ingresa una fecha válida para la faena.");
+        validarFicha(dia, edadBuzo, vigenciaExamenPreocupacional, testEsfuerzoVigente, vigenciaTestEsfuerzo);
+        if (buzoEmergencia != null) {
+            if (buzoId.equals(buzoEmergencia.id()) || buzoAsignado.equals(buzoEmergencia.nombre())) {
+                throw bloqueo("Asigna personas distintas como buzo técnico y buzo de emergencia.");
+            }
+            validarFicha(dia, buzoEmergencia.edad(), buzoEmergencia.vigenciaExamenPreocupacional(),
+                    buzoEmergencia.testEsfuerzoVigente(), buzoEmergencia.vigenciaTestEsfuerzo());
+        }
+    }
+
+    private static void validarFicha(LocalDate dia, int edad, String vigenciaExamenPreocupacional,
+                                    Boolean testEsfuerzoVigente, String vigenciaTestEsfuerzo) {
         LocalDate examen = fechaOError(vigenciaExamenPreocupacional, "Ingresa una vigencia válida para el examen.");
         if (examen.isBefore(dia)) {
             throw bloqueo("El examen preocupacional debe estar vigente a la fecha de la faena.");
         }
-        if (edadBuzo > 45 && !Boolean.TRUE.equals(testEsfuerzoVigente)) {
+        if (edad > 45 && !Boolean.TRUE.equals(testEsfuerzoVigente)) {
             throw bloqueo("Los buzos mayores de 45 años requieren un test de esfuerzo vigente.");
         }
         if (Boolean.TRUE.equals(testEsfuerzoVigente)) {

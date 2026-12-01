@@ -154,7 +154,7 @@ private class PdfReportWriter(private val document: PdfDocument) {
         } else {
             field("ID de faena", checklist.idFaena)
             field("Estado de sección", checklist.estado.texto)
-            field("Cantidad de fotos de evidencia", checklist.fotosEvidencia.size.toString())
+            field("Cantidad de fotos de evidencia", checklist.fotosDeBuzosAsignados(apertura.buzoEmergencia?.id).size.toString())
             checklist.items.forEachIndexed { index, item ->
                 field("Equipo ${index + 1}", item.titulo)
                 field("ID", item.id)
@@ -165,23 +165,18 @@ private class PdfReportWriter(private val document: PdfDocument) {
                 field("Notas", item.notas.ifBlank { "Sin notas" })
             }
             val fotosAsociadas = checklist.fotosAsociadasPorEquipo()
-            fotosAsociadas.forEach { (equipo, foto) ->
-                field("Evidencia del equipo $equipo", foto)
-                checklist.metadatosPorFoto[foto]?.let { metadata ->
-                    field("Capturada por", metadata.capturadaPor ?: "Sin dato")
-                    field("Capturada", metadata.capturadaEn?.let(::dateTime) ?: "Sin dato")
-                    field("Referencia", metadata.referencia ?: "Sin dato")
-                    field("Coincide con el equipo", yesNo(metadata.coincide))
+            val fotosReserva = checklist.fotosDelBuzoReserva(apertura.buzoEmergencia?.id)
+            checklist.items.forEach { equipo ->
+                fotosAsociadas[equipo.id]?.let { foto ->
+                    evidencia("Equipo ${equipo.id} · Buzo técnico", foto, checklist.metadatosPorFoto[foto])
+                }
+                fotosReserva[equipo.id]?.let { foto ->
+                    evidencia("Equipo ${equipo.id} · Buzo de reserva", foto, checklist.metadatosPorFoto[foto])
                 }
             }
-            checklist.fotosEvidencia.filterNot { it in fotosAsociadas.values }.forEachIndexed { index, foto ->
-                field("Evidencia ${index + 1}", foto)
-                checklist.metadatosPorFoto[foto]?.let { metadata ->
-                    field("Capturada por", metadata.capturadaPor ?: "Sin dato")
-                    field("Capturada", metadata.capturadaEn?.let(::dateTime) ?: "Sin dato")
-                    field("Referencia", metadata.referencia ?: "Sin dato")
-                    field("Coincide con el equipo", yesNo(metadata.coincide))
-                }
+            val asociadas = fotosAsociadas.values + checklist.fotosReservaPorEquipo.orEmpty().values
+            checklist.fotosEvidencia.filterNot { it in asociadas }.forEachIndexed { index, foto ->
+                evidencia("Evidencia ${index + 1}", foto, checklist.metadatosPorFoto[foto])
             }
         }
 
@@ -267,6 +262,14 @@ private class PdfReportWriter(private val document: PdfDocument) {
         }
 
         finishPage()
+    }
+
+    private fun evidencia(etiqueta: String, foto: String, metadata: MetadatosFoto?) {
+        field(etiqueta, foto)
+        metadata?.let {
+            field("Capturada por", it.capturadaPor ?: "Sin dato")
+            field("Capturada", it.capturadaEn?.let(::dateTime) ?: "Sin dato")
+        }
     }
 
     private fun writeHealthSurvey(encuesta: EncuestaSalud?) {

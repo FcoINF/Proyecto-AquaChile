@@ -3,6 +3,7 @@ package com.duoc.aquaflow.data.local
 import com.duoc.aquaflow.model.ChecklistFaena
 import com.duoc.aquaflow.model.Decision
 import com.duoc.aquaflow.model.EncuestaSalud
+import com.duoc.aquaflow.model.EncuestaReserva
 import com.duoc.aquaflow.model.EstadoEquipo
 import com.duoc.aquaflow.model.FormularioAst
 import com.duoc.aquaflow.model.ItemEquipamiento
@@ -44,6 +45,8 @@ object FaenaCodec {
         })
         .put("fotos", JSONArray(c.fotosEvidencia))
         .put("fotosPorEquipo", JSONObject(c.fotosPorEquipo))
+        .put("buzoReservaId", c.buzoReservaId)
+        .put("fotosReservaPorEquipo", c.fotosReservaPorEquipo?.let(::JSONObject))
         .put("metadatosPorFoto", JSONObject().also { fotos ->
             c.metadatosPorFoto.forEach { (uri, foto) ->
                 fotos.put(uri, JSONObject().put("capturadaEn", foto.capturadaEn)
@@ -76,6 +79,10 @@ object FaenaCodec {
             fotosEvidencia = fotos,
             estado = estadoDesde(o),
             fotosPorEquipo = fotosPorEquipo,
+            buzoReservaId = o.optString("buzoReservaId", "").takeIf(String::isNotBlank),
+            fotosReservaPorEquipo = o.optJSONObject("fotosReservaPorEquipo")?.let { asignaciones ->
+                asignaciones.keys().asSequence().associateWith { asignaciones.getString(it) }
+            },
             metadatosPorFoto = o.optJSONObject("metadatosPorFoto")?.let { fotos ->
                 fotos.keys().asSequence().associateWith { uri ->
                     val foto = fotos.getJSONObject(uri)
@@ -137,7 +144,9 @@ object FaenaCodec {
         )
     }.getOrNull()?.let { it.copy(estado = ReglasSecciones.ast(it)) }
 
-    fun encuestaATexto(e: EncuestaSalud): String = JSONObject()
+    fun encuestaATexto(e: EncuestaSalud): String = encuestaJson(e).toString()
+
+    private fun encuestaJson(e: EncuestaSalud): JSONObject = JSONObject()
         .put("estado", ReglasSecciones.encuesta(e).name)
         .put("sistolica", e.sistolica).put("diastolica", e.diastolica).put("saturacion", e.saturacion)
         .put("alertas", JSONArray(e.alertasEncuesta))
@@ -147,10 +156,15 @@ object FaenaCodec {
             }
         })
         .put("nivel", e.nivel.name)
-        .toString()
+        .put("reserva", e.reserva?.let {
+            JSONObject().put("buzoId", it.buzoId).put("encuesta", encuestaJson(it.encuesta.copy(reserva = null)))
+        })
 
     fun encuestaDesde(texto: String): EncuestaSalud? = runCatching {
-        val o = JSONObject(texto)
+        encuestaDesde(JSONObject(texto), incluirReserva = true)
+    }.getOrNull()
+
+    private fun encuestaDesde(o: JSONObject, incluirReserva: Boolean): EncuestaSalud =
         EncuestaSalud(
             sistolica = o.getInt("sistolica"),
             diastolica = o.getInt("diastolica"),
@@ -162,9 +176,11 @@ object FaenaCodec {
                 respuestas.keys().asSequence().associateWith {
                     if (respuestas.isNull(it)) null else respuestas.getBoolean(it)
                 }
-            } ?: PREGUNTAS_SALUD.associateWith { null }
-        )
-    }.getOrNull()?.let { it.copy(estado = ReglasSecciones.encuesta(it)) }
+            } ?: PREGUNTAS_SALUD.associateWith { null },
+            reserva = o.optJSONObject("reserva")?.takeIf { incluirReserva }?.let {
+                EncuestaReserva(it.getString("buzoId"), encuestaDesde(it.getJSONObject("encuesta"), incluirReserva = false))
+            }
+        ).let { it.copy(estado = ReglasSecciones.encuesta(it)) }
 
     fun decisionATexto(d: RegistroDecision): String = JSONObject()
         .put("decision", d.decision.name).put("motivo", d.motivo).put("decididoPor", d.decididoPor)

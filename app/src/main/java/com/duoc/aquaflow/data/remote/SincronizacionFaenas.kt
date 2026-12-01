@@ -21,6 +21,7 @@ import com.duoc.aquaflow.data.local.EvidenciasFotos
 import com.duoc.aquaflow.data.local.FragmentoFoto
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.fotosAsociadasPorEquipo
+import com.duoc.aquaflow.model.fotosDelBuzoReserva
 import com.google.gson.Gson
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -60,9 +61,13 @@ class SincronizacionFaenas(private val contexto: Context, private val servidor: 
         requireNotNull(resumen.ast)
         requireNotNull(resumen.tareas)
         val asignaciones = checklist.fotosAsociadasPorEquipo()
+        val reservaId = resumen.apertura.buzoEmergencia?.id
+        val reservas = checklist.fotosDelBuzoReserva(reservaId)
         val rutas = EquipoRemoto.entries.flatMap { equipo ->
             val captura = requireNotNull(asignaciones[equipo.local]) { "Falta la foto de ${equipo.titulo}." }
-            listOfNotNull(captura, checklist.metadatosPorFoto[captura]?.referencia)
+            if (reservaId == null) listOf(captura) else listOf(
+                captura, requireNotNull(reservas[equipo.local]) { "Falta la foto de reserva de ${equipo.titulo}." }
+            )
         }.distinct()
         val formulario = Gson().toJson(resumen)
         val envio = room.withTransaction {

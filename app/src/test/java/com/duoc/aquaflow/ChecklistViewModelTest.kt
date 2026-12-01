@@ -5,27 +5,33 @@ import com.duoc.aquaflow.data.local.FaenaCodec
 import com.duoc.aquaflow.model.ChecklistFaena
 import com.duoc.aquaflow.model.EstadoEquipo
 import com.duoc.aquaflow.model.ItemEquipamiento
-import com.duoc.aquaflow.model.MetadatosFoto
 import com.duoc.aquaflow.viewmodel.ChecklistViewModel
 import org.junit.Assert.*
 import org.junit.Test
 
 class ChecklistViewModelTest {
-    @Test fun comparaUnaFotoAntiguaYConservaLaReferenciaSinInventarDatosDeCaptura() {
-        val foto = "content://aquaflow.evidencias/antigua.jpg"
-        val referencia = "content://aquaflow.evidencias/referencia.jpg"
+    @Test fun exigeCapturaDeReservaSinReemplazarLaFotoAntiguaDelTitular() {
+        val titular = "content://aquaflow.evidencias/antigua.jpg"
+        val reserva = "content://aquaflow.evidencias/reserva.jpg"
         val saved = SavedStateHandle()
         val vm = ChecklistViewModel(saved)
         val equipo = ItemEquipamiento("1", "Maleta de aire", "", EstadoEquipo.CUMPLE)
-        vm.cargar("f1", ChecklistFaena("f1", listOf(equipo), listOf(foto)))
-        vm.referencia(foto, referencia)
-        vm.comparar(foto, false)
+        vm.cargar("f1", ChecklistFaena("f1", listOf(equipo), listOf(titular)))
+        vm.asignarReserva("BUZO-2")
+        assertNull(vm.guardar())
+        vm.prepararFoto(equipo.id, reserva, reserva = true)
 
-        val esperado = MetadatosFoto(referencia = referencia, coincide = false)
-        assertEquals(esperado, ChecklistViewModel(saved).ui.value.metadatosPorFoto[foto])
-        val guardado = vm.guardar()!!
-        val restaurado = FaenaCodec.checklistDesde(FaenaCodec.checklistATexto(guardado))!!
-        assertEquals(esperado, restaurado.metadatosPorFoto[foto])
+        val restaurado = ChecklistViewModel(saved)
+        restaurado.terminarFoto(true)
+        val guardado = restaurado.guardar()!!
+        val recuperado = FaenaCodec.checklistDesde(FaenaCodec.checklistATexto(guardado))!!
+        assertEquals(mapOf("1" to titular), recuperado.fotosPorEquipo)
+        assertEquals(mapOf("1" to reserva), recuperado.fotosReservaPorEquipo)
+        assertEquals("BUZO-2", recuperado.buzoReservaId)
+
+        restaurado.asignarReserva("BUZO-3")
+        assertNull(restaurado.guardar())
+        assertEquals(listOf(titular), restaurado.ui.value.fotos)
     }
 
     @Test fun conservaEstadosYCapturaPendienteAlRecrearElViewModel() {

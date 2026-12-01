@@ -77,6 +77,7 @@ import androidx.core.view.WindowCompat
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.model.CENTROS_MARITIMOS
+import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.ui.components.AccionBorradorFaena
 import com.duoc.aquaflow.ui.components.AccionFaena
@@ -94,7 +95,9 @@ import com.duoc.aquaflow.viewmodel.MeteorologiaUi
 
 private const val TURNO_MAREA_PREDEFINIDO = "Mañana (08:30 - 14:30)"
 
-private enum class CalendarioVigencia { EXAMEN, TEST_ESFUERZO }
+private enum class CalendarioVigencia {
+    EXAMEN, TEST_ESFUERZO, EXAMEN_EMERGENCIA, TEST_ESFUERZO_EMERGENCIA
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -335,150 +338,68 @@ fun AperturaFaenaScreen(
                     onCambiar(apertura.copy(condicionesListas = it))
                 }
             )
-            AquaSectionCard(title = "Buzo Técnico Asignado") {
-                AquaOptionPicker(
-                    title = "Selecciona un buzo",
-                    value = apertura.buzoAsignado,
-                    placeholder = "Selecciona un buzo",
-                    modifier = Modifier.testTag("buzo-selector"),
-                    enabled = !ui.ocupado && !editandoResumen,
-                    options = buzosAsignados,
-                    onSelected = { nombre ->
-                        focusManager.clearFocus()
-                        val id = buzosIds.getValue(nombre)
-                        val mismoBuzo = apertura.buzoAsignado == nombre &&
-                                apertura.buzoId in listOf("", "LEGACY-BUZO", id)
-                        if (mismoBuzo) {
-                            if (apertura.buzoId != id) onCambiar(apertura.copy(buzoId = id))
-                        } else {
-                            onCambiar(
-                                apertura.copy(
-                                    buzoAsignado = nombre,
-                                    buzoId = id,
-                                    edadBuzo = 0,
-                                    imcBuzo = 0.0,
-                                    examenPreocupacionalVigente = null,
-                                    vigenciaExamenPreocupacional = "",
-                                    puntajeCalbuco = null,
-                                    testEsfuerzoVigente = null,
-                                    vigenciaTestEsfuerzo = ""
-                                )
-                            )
-                        }
+            TarjetaBuzo(
+                titulo = "Buzo técnico asignado",
+                ficha = apertura.fichaBuzo,
+                opciones = buzosAsignados.filter { it != apertura.buzoEmergencia?.nombre },
+                permiteAsignar = !editandoResumen,
+                ocupado = ui.ocupado,
+                fechaFaena = apertura.fecha,
+                calendarioActivo = calendarioActivo,
+                onCalendario = { calendarioActivo = it },
+                imcTexto = ui.imcTexto,
+                onEditarImc = onEditarImc,
+                onSeleccionar = { nombre ->
+                    focusManager.clearFocus()
+                    val id = buzosIds.getValue(nombre)
+                    val mismoBuzo = apertura.buzoAsignado == nombre &&
+                        apertura.buzoId in listOf("", "LEGACY-BUZO", id)
+                    if (mismoBuzo) {
+                        if (apertura.buzoId != id) onCambiar(apertura.copy(buzoId = id))
+                    } else {
+                        calendarioActivo = null
+                        onCambiar(apertura.conFichaBuzo(FichaBuzo(id = id, nombre = nombre)))
                     }
-                )
-            }
-            AquaSectionCard(title = "Ficha de salud del buzo", subtitle = "Obligatoria para autorizar la apertura") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = apertura.edadBuzo.takeIf { it > 0 }?.toString().orEmpty(),
-                        onValueChange = { valor ->
-                            onCambiar(apertura.copy(edadBuzo = valor.filter(Char::isDigit).take(2).toIntOrNull() ?: 0))
-                        },
-                        label = { Text("Edad") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = ui.imcTexto ?: apertura.imcBuzo.takeIf { it > 0 }?.toString().orEmpty(),
-                        onValueChange = { valor ->
-                            if (onEditarImc != null) onEditarImc(valor)
-                            else onCambiar(apertura.copy(imcBuzo = valor.replace(',', '.').toDoubleOrNull() ?: 0.0))
-                        },
-                        label = { Text("IMC") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                CondicionSiNoRow(
-                    texto = "Examen preocupacional vigente",
-                    respuesta = apertura.examenPreocupacionalVigente,
-                    testTag = "examen-preocupacional",
-                    onCambiar = { vigente ->
-                        focusManager.clearFocus()
-                        if (!vigente && calendarioActivo == CalendarioVigencia.EXAMEN) calendarioActivo = null
-                        onCambiar(apertura.copy(examenPreocupacionalVigente = vigente))
+                },
+                onCambiarFicha = { onCambiar(apertura.conFichaBuzo(it)) }
+            )
+            val emergencia = apertura.buzoEmergencia
+            var imcEmergencia by rememberSaveable(apertura.id, emergencia?.id) { mutableStateOf<String?>(null) }
+            TarjetaBuzo(
+                titulo = "Buzo de emergencia",
+                ficha = emergencia ?: FichaBuzo(),
+                opciones = buzosAsignados.filter { it != apertura.buzoAsignado },
+                permiteAsignar = true,
+                ocupado = ui.ocupado,
+                fechaFaena = apertura.fecha,
+                calendarioActivo = calendarioActivo,
+                onCalendario = { calendarioActivo = it },
+                imcTexto = imcEmergencia,
+                onEditarImc = { texto ->
+                    if (emergencia != null && texto.matches(Regex("[0-9]{0,3}([.,][0-9]{0,2})?"))) {
+                        imcEmergencia = texto
+                        val valor = texto.replace(',', '.').toDoubleOrNull() ?: 0.0
+                        onCambiar(apertura.copy(buzoEmergencia = emergencia.copy(imc = valor)))
                     }
-                )
-                if (apertura.examenPreocupacionalVigente != false) {
-                    CampoFecha(
-                        etiqueta = "Vigencia examen",
-                        fecha = apertura.vigenciaExamenPreocupacional,
-                        desplegado = calendarioActivo == CalendarioVigencia.EXAMEN,
-                        habilitado = !ui.ocupado,
-                        soloDesdeHoy = true,
-                        onAlternar = {
-                            focusManager.clearFocus()
-                            calendarioActivo = CalendarioVigencia.EXAMEN.takeUnless { it == calendarioActivo }
-                        },
-                        onFechaSeleccionada = {
-                            calendarioActivo = null
-                            onCambiar(apertura.copy(vigenciaExamenPreocupacional = it))
-                        }
-                    )
-                }
-                OutlinedTextField(
-                    value = apertura.puntajeCalbuco?.toString().orEmpty(),
-                    onValueChange = { valor ->
-                        onCambiar(apertura.copy(puntajeCalbuco = valor.filter(Char::isDigit).take(3).toIntOrNull()))
-                    },
-                    label = { Text("Puntaje Calbuco") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CondicionSiNoRow(
-                    texto = "Test de esfuerzo vigente",
-                    respuesta = apertura.testEsfuerzoVigente,
-                    testTag = "test-esfuerzo",
-                    onCambiar = { vigente ->
-                        focusManager.clearFocus()
-                        if (!vigente && calendarioActivo == CalendarioVigencia.TEST_ESFUERZO) calendarioActivo = null
-                        onCambiar(apertura.copy(testEsfuerzoVigente = vigente))
+                },
+                onSeleccionar = { nombre ->
+                    focusManager.clearFocus()
+                    val id = buzosIds.getValue(nombre)
+                    if (id != emergencia?.id) {
+                        calendarioActivo = null
+                        onCambiar(apertura.copy(
+                            buzoEmergencia = FichaBuzo(id = id, nombre = nombre),
+                            buzoEmergenciaDisponible = null
+                        ))
                     }
-                )
-                if (apertura.testEsfuerzoVigente != false) {
-                    CampoFecha(
-                        etiqueta = "Vigencia test de esfuerzo",
-                        fecha = apertura.vigenciaTestEsfuerzo,
-                        desplegado = calendarioActivo == CalendarioVigencia.TEST_ESFUERZO,
-                        habilitado = !ui.ocupado,
-                        soloDesdeHoy = true,
-                        onAlternar = {
-                            focusManager.clearFocus()
-                            calendarioActivo = CalendarioVigencia.TEST_ESFUERZO.takeUnless { it == calendarioActivo }
-                        },
-                        onFechaSeleccionada = {
-                            calendarioActivo = null
-                            onCambiar(apertura.copy(vigenciaTestEsfuerzo = it))
-                        }
-                    )
+                },
+                onCambiarFicha = { onCambiar(apertura.copy(buzoEmergencia = it)) },
+                onQuitar = {
+                    focusManager.clearFocus()
+                    calendarioActivo = null
+                    onCambiar(apertura.copy(buzoEmergencia = null, buzoEmergenciaDisponible = null))
                 }
-                bloqueoEsfuerzo?.let {
-                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
-                        Text(
-                            it,
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+            )
             AquaSectionCard(title = "Condiciones Iniciales", subtitle = "Confirma cada condición antes de continuar") {
                 CondicionSiNoRow(
                     texto = "Embarcación o plataforma de apoyo lista",
@@ -508,6 +429,165 @@ fun AperturaFaenaScreen(
                     }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaBuzo(
+    titulo: String,
+    ficha: FichaBuzo,
+    opciones: List<String>,
+    permiteAsignar: Boolean,
+    ocupado: Boolean,
+    fechaFaena: String,
+    calendarioActivo: CalendarioVigencia?,
+    onCalendario: (CalendarioVigencia?) -> Unit,
+    imcTexto: String?,
+    onEditarImc: ((String) -> Unit)?,
+    onSeleccionar: (String) -> Unit,
+    onCambiarFicha: (FichaBuzo) -> Unit,
+    onQuitar: (() -> Unit)? = null
+) {
+    val focusManager = LocalFocusManager.current
+    val emergencia = onQuitar != null
+    val sufijo = if (emergencia) "-emergencia" else ""
+    val examen = if (emergencia) CalendarioVigencia.EXAMEN_EMERGENCIA else CalendarioVigencia.EXAMEN
+    val testEsfuerzo = if (emergencia) CalendarioVigencia.TEST_ESFUERZO_EMERGENCIA else CalendarioVigencia.TEST_ESFUERZO
+    val bloqueoEsfuerzo = Reglas.bloqueoTestEsfuerzo(ficha, fechaFaena)
+    val seleccion = if (emergencia) "Selecciona un buzo de emergencia" else "Selecciona un buzo"
+    AquaSectionCard(
+        title = titulo,
+        subtitle = ficha.nombre.ifBlank { "Sin asignar" },
+        collapsible = true,
+        initiallyExpanded = !emergencia
+    ) {
+        AquaOptionPicker(
+            title = seleccion,
+            value = ficha.nombre,
+            placeholder = seleccion,
+            modifier = Modifier.testTag("buzo-selector$sufijo"),
+            enabled = !ocupado && permiteAsignar,
+            options = opciones,
+            onSelected = onSeleccionar
+        )
+        if (emergencia && ficha.id.isBlank()) return@AquaSectionCard
+
+        Text("Ficha de salud del buzo", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                value = ficha.edad.takeIf { it > 0 }?.toString().orEmpty(),
+                onValueChange = { valor ->
+                    onCambiarFicha(ficha.copy(edad = valor.filter(Char::isDigit).take(2).toIntOrNull() ?: 0))
+                },
+                label = { Text("Edad") },
+                enabled = !ocupado,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = imcTexto ?: ficha.imc.takeIf { it > 0 }?.toString().orEmpty(),
+                onValueChange = { valor ->
+                    if (onEditarImc != null) onEditarImc(valor)
+                    else onCambiarFicha(ficha.copy(imc = valor.replace(',', '.').toDoubleOrNull() ?: 0.0))
+                },
+                label = { Text("IMC") },
+                enabled = !ocupado,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        CondicionSiNoRow(
+            texto = "Examen preocupacional vigente",
+            respuesta = ficha.examenPreocupacionalVigente,
+            testTag = "examen-preocupacional$sufijo",
+            onCambiar = { vigente ->
+                focusManager.clearFocus()
+                if (!vigente && calendarioActivo == examen) onCalendario(null)
+                onCambiarFicha(ficha.copy(examenPreocupacionalVigente = vigente))
+            }
+        )
+        if (ficha.examenPreocupacionalVigente != false) {
+            CampoFecha(
+                etiqueta = "Vigencia examen",
+                fecha = ficha.vigenciaExamenPreocupacional,
+                desplegado = calendarioActivo == examen,
+                habilitado = !ocupado,
+                soloDesdeHoy = true,
+                onAlternar = {
+                    focusManager.clearFocus()
+                    onCalendario(examen.takeUnless { it == calendarioActivo })
+                },
+                onFechaSeleccionada = {
+                    onCalendario(null)
+                    onCambiarFicha(ficha.copy(vigenciaExamenPreocupacional = it))
+                }
+            )
+        }
+        OutlinedTextField(
+            value = ficha.puntajeCalbuco?.toString().orEmpty(),
+            onValueChange = { valor ->
+                onCambiarFicha(ficha.copy(puntajeCalbuco = valor.filter(Char::isDigit).take(3).toIntOrNull()))
+            },
+            label = { Text("Puntaje Calbuco") },
+            enabled = !ocupado,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            modifier = Modifier.fillMaxWidth()
+        )
+        CondicionSiNoRow(
+            texto = "Test de esfuerzo vigente",
+            respuesta = ficha.testEsfuerzoVigente,
+            testTag = "test-esfuerzo$sufijo",
+            onCambiar = { vigente ->
+                focusManager.clearFocus()
+                if (!vigente && calendarioActivo == testEsfuerzo) onCalendario(null)
+                onCambiarFicha(ficha.copy(testEsfuerzoVigente = vigente))
+            }
+        )
+        if (ficha.testEsfuerzoVigente != false) {
+            CampoFecha(
+                etiqueta = "Vigencia test de esfuerzo",
+                fecha = ficha.vigenciaTestEsfuerzo,
+                desplegado = calendarioActivo == testEsfuerzo,
+                habilitado = !ocupado,
+                soloDesdeHoy = true,
+                onAlternar = {
+                    focusManager.clearFocus()
+                    onCalendario(testEsfuerzo.takeUnless { it == calendarioActivo })
+                },
+                onFechaSeleccionada = {
+                    onCalendario(null)
+                    onCambiarFicha(ficha.copy(vigenciaTestEsfuerzo = it))
+                }
+            )
+        }
+        bloqueoEsfuerzo?.let {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
+                Text(
+                    it,
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        if (onQuitar != null) {
+            TextButton(onClick = onQuitar, enabled = !ocupado) { Text("Quitar buzo de emergencia") }
         }
     }
 }

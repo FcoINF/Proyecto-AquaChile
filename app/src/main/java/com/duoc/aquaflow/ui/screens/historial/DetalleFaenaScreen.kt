@@ -289,9 +289,16 @@ fun DetalleFaenaScreen(
                     }
                 }
             }
-            item(key = "salud-inicial") { SeccionSalud(resumen.encuesta) }
+            item(key = "salud-inicial") {
+                SeccionSalud(resumen.encuesta, titulo = "Salud del buzo técnico")
+            }
+            apertura.buzoEmergencia?.let { reserva ->
+                item(key = "salud-reserva") {
+                    SeccionSalud(resumen.encuesta?.delBuzoReserva(reserva.id), titulo = "Salud del buzo de reserva")
+                }
+            }
             item(key = "condiciones") { SeccionCondiciones(apertura) }
-            item(key = "equipos") { SeccionChecklist(resumen.checklist, estados.getValue("Checklist")) }
+            item(key = "equipos") { SeccionChecklist(resumen.checklist, estados.getValue("Checklist"), apertura) }
             item(key = "ast") { SeccionAst(resumen.ast) }
             resumen.tareas?.let { tareas ->
                 item(key = "tareas") {
@@ -509,18 +516,8 @@ private fun CabeceraFaena(faena: FaenaGuardada, remoto: com.duoc.aquaflow.data.r
 
 @Composable
 private fun MotivosCabecera(motivos: List<String>, critico: Boolean) {
-    val prefijoFoto = "Revisión fotográfica manual pendiente: "
-    val soloFotos = motivos.all { it.startsWith(prefijoFoto) }
-    val titulo = when {
-        soloFotos -> "Revisión fotográfica"
-        critico -> "Motivos de revisión"
-        else -> "Observaciones"
-    }
-    val cantidad = if (soloFotos) {
-        if (motivos.size == 1) "1 equipo pendiente" else "${motivos.size} equipos pendientes"
-    } else {
-        if (motivos.size == 1) "1 registro" else "${motivos.size} registros"
-    }
+    val titulo = if (critico) "Motivos de revisión" else "Observaciones"
+    val cantidad = if (motivos.size == 1) "1 registro" else "${motivos.size} registros"
     var expandida by rememberSaveable(critico) { mutableStateOf(critico) }
     Surface(color = Color.White.copy(alpha = 0.09f), shape = MaterialTheme.shapes.small) {
         Column {
@@ -556,7 +553,7 @@ private fun MotivosCabecera(motivos: List<String>, critico: Boolean) {
                     motivos.forEach { motivo ->
                         HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
                         Text(
-                            if (soloFotos) motivo.removePrefix(prefijoFoto).removeSuffix(".") else motivo,
+                            motivo,
                             color = Color.White,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -818,22 +815,16 @@ private fun SeccionCondiciones(apertura: PreChequeo) {
         Text("Examen preocupacional: ${if (apertura.examenPreocupacionalVigente == true) "Vigente" else "No vigente"} · hasta ${apertura.vigenciaExamenPreocupacional.ifBlank { "sin fecha" }}")
         Text("Puntaje Calbuco: ${apertura.puntajeCalbuco ?: "Sin registrar"}")
         Text("Test de esfuerzo: ${if (apertura.testEsfuerzoVigente == true) "Vigente" else "No vigente"} · hasta ${apertura.vigenciaTestEsfuerzo.ifBlank { "sin fecha" }}")
+        apertura.buzoEmergencia?.let { Text("Buzo de emergencia: ${it.nombre}") }
         FilaCondicion("Buzo de emergencia disponible", apertura.buzoEmergenciaDisponible)
     }
 }
 
 @Composable
-private fun SeccionChecklist(checklist: ChecklistFaena?, estado: EstadoSeccion) {
+private fun SeccionChecklist(checklist: ChecklistFaena?, estado: EstadoSeccion, apertura: PreChequeo) {
     val items = checklist?.items.orEmpty()
     val conformes = items.count { it.estado == EstadoEquipo.CUMPLE }
-    val fotos = checklist?.fotosEvidencia.orEmpty()
-    val asociaciones = checklist?.fotosAsociadasPorEquipo().orEmpty()
-    val nombresPorFoto = items.mapNotNull { item ->
-        asociaciones[item.id]?.let { referencia -> referencia to item.titulo }
-    }.toMap()
-    val categoriasPorFoto = items.mapNotNull { item ->
-        asociaciones[item.id]?.let { referencia -> referencia to item.categoria }
-    }.toMap()
+    val fotos = checklist?.fotosDeBuzosAsignados(apertura.buzoEmergencia?.id).orEmpty()
 
     SeccionDetalle(
         titulo = "Checklist de equipos",
@@ -856,12 +847,7 @@ private fun SeccionChecklist(checklist: ChecklistFaena?, estado: EstadoSeccion) 
                 "Evidencias fotográficas (${fotos.size})",
                 style = MaterialTheme.typography.labelLarge
             )
-            EvidenciasGaleria(
-                fotos = fotos,
-                nombresPorFoto = nombresPorFoto,
-                categoriasPorFoto = categoriasPorFoto,
-                metadatos = checklist?.metadatosPorFoto.orEmpty()
-            )
+            EvidenciasGaleria(requireNotNull(checklist), apertura.buzoAsignado, apertura.buzoEmergencia)
         }
     }
 }

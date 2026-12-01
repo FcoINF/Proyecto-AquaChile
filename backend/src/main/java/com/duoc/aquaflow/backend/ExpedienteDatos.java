@@ -17,16 +17,22 @@ public record ExpedienteDatos(
         @Valid Salud saludInicial,
         @Valid Ast ast,
         @NotNull @Size(max = 50) List<@NotNull @Valid Tarea> tareas,
-        JsonNode planInmersion) {
+        JsonNode planInmersion,
+        @Valid SaludReserva saludReserva) {
 
     // Mantiene el plan almacenado por versiones anteriores del formulario.
     ExpedienteDatos conPlanInmersion(JsonNode plan) {
-        return new ExpedienteDatos(checklist, saludInicial, ast, tareas, plan);
+        return new ExpedienteDatos(checklist, saludInicial, ast, tareas, plan, saludReserva);
+    }
+
+    Salud saludDelBuzoReserva(AperturaDatos apertura) {
+        return apertura.buzoEmergencia() != null && saludReserva != null
+                && apertura.buzoEmergencia().id().equals(saludReserva.buzoId()) ? saludReserva.encuesta() : null;
     }
 
     public enum Equipo { MALETA_AIRE, FILTROS_COMPRESOR, ALETAS, CENSUS }
     public enum EstadoEquipo { CUMPLE, OBSERVADO, NO_CUMPLE, PENDIENTE }
-    public enum TipoFoto { CAPTURA, REFERENCIA }
+    public enum TipoFoto { CAPTURA, RESERVA, REFERENCIA }
     public enum Resultado { AUTORIZADA, RECHAZADA }
     public enum TipoAlerta { DESCENSO, ASCENSO }
 
@@ -37,6 +43,8 @@ public record ExpedienteDatos(
                         @NotNull @Min(40) @Max(150) Integer diastolica,
                         @NotNull @Min(50) @Max(100) Integer saturacion,
                         @NotNull @Size(min = 3, max = 3) List<@NotNull Boolean> respuestas) {}
+
+    public record SaludReserva(@NotBlank @Size(max = 80) String buzoId, @NotNull @Valid Salud encuesta) {}
 
     public record Ast(@NotBlank @Size(max = 120) String tipologia, boolean requiereNuevoAst,
                       @NotNull @Size(min = 5, max = 5) List<@NotNull Boolean> respuestas,

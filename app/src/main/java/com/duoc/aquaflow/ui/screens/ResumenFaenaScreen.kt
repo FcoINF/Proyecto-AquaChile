@@ -37,6 +37,7 @@ import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.domain.ReglasDecision
 import com.duoc.aquaflow.domain.ReglasSecciones
 import com.duoc.aquaflow.model.Decision
+import com.duoc.aquaflow.model.EncuestaSalud
 import com.duoc.aquaflow.model.EstadoEquipo
 import com.duoc.aquaflow.model.EstadoSeccion
 import com.duoc.aquaflow.model.PreChequeo
@@ -44,7 +45,7 @@ import com.duoc.aquaflow.model.RegistroDecision
 import com.duoc.aquaflow.model.ResultadoFaena
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.Rol
-import com.duoc.aquaflow.model.fotosAsociadasPorEquipo
+import com.duoc.aquaflow.model.fotosDeBuzosAsignados
 import com.duoc.aquaflow.ui.components.AlertasMeteorologicas
 import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.CampoResumen
@@ -158,30 +159,21 @@ fun ResumenFaenaScreen(
             }
 
             val checklist = resumen.checklist
-            if (editar != null || checklist?.fotosEvidencia?.isNotEmpty() == true) {
+            val fotosAsignadas = checklist?.fotosDeBuzosAsignados(apertura.buzoEmergencia?.id).orEmpty()
+            if (editar != null || fotosAsignadas.isNotEmpty()) {
                 AquaSectionCard(
                     title = "Evidencia fotográfica",
-                    subtitle = "${checklist?.fotosEvidencia?.size ?: 0} fotos registradas",
+                    subtitle = "${fotosAsignadas.size} fotos registradas",
                     icon = Icons.Default.PhotoLibrary,
                     collapsible = true,
                     onEdit = accion(SeccionResumen.EVIDENCIA)
                 ) {
-                    if (checklist == null || checklist.fotosEvidencia.isEmpty()) {
+                    if (checklist == null || fotosAsignadas.isEmpty()) {
                         Text("Sin fotos registradas", style = MaterialTheme.typography.bodyMedium)
                         return@AquaSectionCard
                     }
-                    val asociaciones = checklist.fotosAsociadasPorEquipo()
-                    val nombresPorFoto = checklist.items.mapNotNull { item ->
-                        asociaciones[item.id]?.let { referencia -> referencia to item.titulo }
-                    }.toMap()
-                    val categoriasPorFoto = checklist.items.mapNotNull { item ->
-                        asociaciones[item.id]?.let { referencia -> referencia to item.categoria }
-                    }.toMap()
                     com.duoc.aquaflow.ui.components.EvidenciasGaleria(
-                        fotos = checklist.fotosEvidencia,
-                        nombresPorFoto = nombresPorFoto,
-                        categoriasPorFoto = categoriasPorFoto,
-                        metadatos = checklist.metadatosPorFoto
+                        checklist, resumen.apertura.buzoAsignado, resumen.apertura.buzoEmergencia
                     )
                 }
             }
@@ -198,20 +190,13 @@ fun ResumenFaenaScreen(
             }
 
             AquaSectionCard(title = "Salud", subtitle = estados.getValue("Encuesta de salud").texto, icon = Icons.Default.FavoriteBorder, collapsible = true, onEdit = accion(SeccionResumen.SALUD)) {
-                val encuesta = resumen.encuesta
-                if (encuesta == null) {
-                    Text("Sin mediciones registradas.")
-                } else {
-                    if (encuesta.sistolica > 0 && encuesta.diastolica > 0) {
-                        CampoResumen("Presión arterial", "${encuesta.sistolica}/${encuesta.diastolica} mmHg")
-                    }
-                    if (encuesta.saturacion > 0) CampoResumen("Saturación", "${encuesta.saturacion} %")
-                    if (estados.getValue("Encuesta de salud") == EstadoSeccion.COMPLETA) {
-                        SemaforoSalud(Reglas.nivelSalud(encuesta.sistolica, encuesta.diastolica, encuesta.saturacion, encuesta.alertasEncuesta.size))
-                    }
-                    encuesta.alertasEncuesta.forEach { pregunta ->
-                        CampoResumen("Respuesta con alerta", pregunta)
-                    }
+                if (apertura.buzoEmergencia != null) {
+                    Text("Buzo técnico · ${apertura.buzoAsignado}", style = MaterialTheme.typography.titleSmall)
+                }
+                MedicionesResumenSalud(resumen.encuesta)
+                apertura.buzoEmergencia?.let { reserva ->
+                    Text("Buzo de reserva · ${reserva.nombre}", style = MaterialTheme.typography.titleSmall)
+                    MedicionesResumenSalud(resumen.encuesta?.delBuzoReserva(reserva.id))
                 }
             }
 
@@ -288,6 +273,22 @@ fun ResumenFaenaScreen(
 
         }
     }
+}
+
+@Composable
+private fun MedicionesResumenSalud(encuesta: EncuestaSalud?) {
+    if (encuesta == null) {
+        Text("Sin mediciones registradas.")
+        return
+    }
+    if (encuesta.sistolica > 0 && encuesta.diastolica > 0) {
+        CampoResumen("Presión arterial", "${encuesta.sistolica}/${encuesta.diastolica} mmHg")
+    }
+    if (encuesta.saturacion > 0) CampoResumen("Saturación", "${encuesta.saturacion} %")
+    if (ReglasSecciones.encuesta(encuesta) == EstadoSeccion.COMPLETA) {
+        SemaforoSalud(Reglas.nivelSalud(encuesta.sistolica, encuesta.diastolica, encuesta.saturacion, encuesta.alertasEncuesta.size))
+    }
+    encuesta.alertasEncuesta.forEach { CampoResumen("Respuesta con alerta", it) }
 }
 
 private fun EstadoEquipo.texto() = when (this) {

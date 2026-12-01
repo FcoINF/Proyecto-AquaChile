@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.model.EncuestaSalud
+import com.duoc.aquaflow.model.EncuestaReserva
+import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.NivelSalud
 import com.duoc.aquaflow.model.PREGUNTAS_SALUD
 import com.duoc.aquaflow.ui.components.AccionBorradorFaena
@@ -70,13 +72,13 @@ import com.duoc.aquaflow.ui.components.PieAccionesFaena
 import com.duoc.aquaflow.ui.components.SemaforoSalud
 import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
-import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
 import com.duoc.aquaflow.ui.theme.AquaGrisSuave
 import com.duoc.aquaflow.ui.theme.AquaRojoEstado
 import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.ui.theme.AquaVerde
 import com.duoc.aquaflow.viewmodel.EncuestaSaludViewModel
+import com.duoc.aquaflow.viewmodel.EncuestaSaludUiState
 
 private val AzulAccion = AquaAzulAccion
 private val GrisFondo = AquaGrisSuave
@@ -94,10 +96,17 @@ fun EncuestaSaludScreen(
     onGuardarBorrador: (EncuestaSalud) -> Unit,
     onVolver: () -> Unit,
     centroCultivo: String = "Centro sin asignar",
-    editandoResumen: Boolean = false
+    editandoResumen: Boolean = false,
+    buzoReserva: FichaBuzo? = null,
+    vmReserva: EncuestaSaludViewModel? = null
 ) {
     val ui by vm.ui.collectAsState()
-    val respondidas = PREGUNTAS_SALUD.count { ui.respuestas[it] != null }
+    val uiReserva = vmReserva?.ui?.collectAsState()?.value
+    val faltanRespuestas = PREGUNTAS_SALUD.any { ui.respuestas[it] == null } ||
+        (buzoReserva != null && PREGUNTAS_SALUD.any { uiReserva?.respuestas?.get(it) == null })
+    val error = errorExterno ?: ui.error?.let {
+        if (buzoReserva == null) it else "Buzo técnico · $it"
+    } ?: uiReserva?.error?.let { "Buzo de reserva · $it" }
 
     com.duoc.aquaflow.ui.components.Guardando(ocupado)
     Scaffold(
@@ -112,7 +121,7 @@ fun EncuestaSaludScreen(
         containerColor = GrisFondo,
         bottomBar = {
             PieAccionesFaena {
-                if (respondidas < PREGUNTAS_SALUD.size) {
+                if (faltanRespuestas) {
                     Text(
                         if (editandoResumen) "Responde las preguntas pendientes para guardar."
                         else "Responde las preguntas pendientes para continuar.",
@@ -122,7 +131,7 @@ fun EncuestaSaludScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                (errorExterno ?: ui.error)?.let {
+                error?.let {
                     Text(
                         it,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -132,12 +141,23 @@ fun EncuestaSaludScreen(
                 }
                 AccionFaena(
                     texto = if (editandoResumen) "Guardar cambios" else "Continuar a AST",
-                    enabled = !ocupado && respondidas == PREGUNTAS_SALUD.size,
-                    onClick = { vm.guardar()?.let(onGuardar) }
+                    enabled = !ocupado && !faltanRespuestas,
+                    onClick = {
+                        val titular = vm.guardar()
+                        val reserva = vmReserva?.guardar()
+                        if (titular != null && (buzoReserva == null || reserva != null)) {
+                            onGuardar(titular.copy(reserva = buzoReserva?.let { EncuestaReserva(it.id, requireNotNull(reserva)) }))
+                        }
+                    }
                 )
                 if (!editandoResumen) AccionBorradorFaena(
                     enabled = !ocupado,
-                    onClick = { onGuardarBorrador(vm.borrador()) }
+                    onClick = {
+                        val reserva = vmReserva?.borrador()
+                        onGuardarBorrador(vm.borrador().copy(
+                            reserva = buzoReserva?.let { buzo -> reserva?.let { EncuestaReserva(buzo.id, it) } }
+                        ))
+                    }
                 )
             }
         }
@@ -153,39 +173,10 @@ fun EncuestaSaludScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ProgresoSalud()
-            BuzoAsignadoCard(buzo)
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = Color(0xFFEF476F), modifier = Modifier.size(18.dp))
-                Text("PRESIÓN ARTERIAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+            TarjetaEncuestaBuzo("Buzo técnico", buzo, ui, vm, expandidaInicial = true)
+            if (buzoReserva != null && vmReserva != null && uiReserva != null) {
+                TarjetaEncuestaBuzo("Buzo de reserva", buzoReserva.nombre, uiReserva, vmReserva)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MedicionSaludCard(
-                    titulo = "SISTÓLICA", valor = ui.sistolica, unidad = "mmHg",
-                    rango = Reglas.RANGO_SISTOLICA, optimo = 90..119, normal = 120..139,
-                    modifier = Modifier.weight(1f),
-                    onCambiar = vm::cambiarSistolica
-                )
-                MedicionSaludCard(
-                    titulo = "DIASTÓLICA", valor = ui.diastolica, unidad = "mmHg",
-                    rango = Reglas.RANGO_DIASTOLICA, optimo = 60..79, normal = 80..89,
-                    modifier = Modifier.weight(1f),
-                    onCambiar = vm::cambiarDiastolica
-                )
-            }
-            MedicionSaludCard(
-                titulo = "SPO2", valor = ui.saturacion, unidad = "%",
-                rango = Reglas.RANGO_SATURACION, optimo = 98..100, normal = 95..97,
-                saturacion = true,
-                onCambiar = vm::cambiarSaturacion
-            )
-
-            EncuestaPreventivaCard(ui.respuestas, respondidas, vm::responderPregunta)
-            ResultadoSaludCard(
-                nivel = ui.salud.takeIf { respondidas == PREGUNTAS_SALUD.size },
-                alertas = ui.alertas.size,
-                fueraDeRango = ui.sistolicaFuera || ui.diastolicaFuera || ui.saturacionFuera
-            )
             Spacer(Modifier.height(2.dp))
         }
     }
@@ -219,39 +210,52 @@ private fun ProgresoSalud() {
 }
 
 @Composable
-private fun BuzoAsignadoCard(buzo: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(1.dp),
-        shape = RoundedCornerShape(12.dp)
+private fun TarjetaEncuestaBuzo(
+    rol: String,
+    nombre: String,
+    ui: EncuestaSaludUiState,
+    vm: EncuestaSaludViewModel,
+    expandidaInicial: Boolean = false
+) {
+    val respondidas = PREGUNTAS_SALUD.count { ui.respuestas[it] != null }
+    AquaSectionCard(
+        title = rol,
+        subtitle = "${nombre.ifBlank { "Sin asignar" }} · $respondidas de ${PREGUNTAS_SALUD.size} respuestas",
+        icon = Icons.Default.Shield,
+        collapsible = true,
+        initiallyExpanded = expandidaInicial
     ) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(8.dp)) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = AzulAccion, modifier = Modifier.padding(7.dp).size(20.dp))
-                }
-                Column {
-                    Text("BUZO ASIGNADO", style = MaterialTheme.typography.labelSmall, color = AzulAccion, fontWeight = FontWeight.Bold)
-                    Text(buzo.ifBlank { "Buzo por asignar" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFF172033))
-                    Text("Buzo técnico de esta faena", style = MaterialTheme.typography.bodySmall, color = GrisTexto)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                EtiquetaDatoBuzo("Buzo seleccionado", Color(0xFFE7F8F1), Color(0xFF047857), Modifier.weight(1f))
-                EtiquetaDatoBuzo("Faena actual", AquaAzulAccionSuave, AzulAccion, Modifier.weight(1f))
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = Color(0xFFEF476F), modifier = Modifier.size(18.dp))
+            Text("PRESIÓN ARTERIAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
         }
-    }
-}
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MedicionSaludCard(
+                titulo = "SISTÓLICA", valor = ui.sistolica, unidad = "mmHg",
+                rango = Reglas.RANGO_SISTOLICA, optimo = 90..119, normal = 120..139,
+                modifier = Modifier.weight(1f),
+                onCambiar = vm::cambiarSistolica
+            )
+            MedicionSaludCard(
+                titulo = "DIASTÓLICA", valor = ui.diastolica, unidad = "mmHg",
+                rango = Reglas.RANGO_DIASTOLICA, optimo = 60..79, normal = 80..89,
+                modifier = Modifier.weight(1f),
+                onCambiar = vm::cambiarDiastolica
+            )
+        }
+        MedicionSaludCard(
+            titulo = "SPO2", valor = ui.saturacion, unidad = "%",
+            rango = Reglas.RANGO_SATURACION, optimo = 98..100, normal = 95..97,
+            saturacion = true,
+            onCambiar = vm::cambiarSaturacion
+        )
 
-@Composable
-private fun EtiquetaDatoBuzo(texto: String, fondo: Color, textoColor: Color, modifier: Modifier = Modifier) {
-    Surface(modifier, color = fondo, shape = RoundedCornerShape(7.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = textoColor, modifier = Modifier.size(12.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(texto, color = textoColor, style = MaterialTheme.typography.labelSmall, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        }
+        EncuestaPreventivaCard(ui.respuestas, respondidas, vm::responderPregunta)
+        ResultadoSaludCard(
+            nivel = ui.salud.takeIf { respondidas == PREGUNTAS_SALUD.size },
+            alertas = ui.alertas.size,
+            fueraDeRango = ui.sistolicaFuera || ui.diastolicaFuera || ui.saturacionFuera
+        )
     }
 }
 

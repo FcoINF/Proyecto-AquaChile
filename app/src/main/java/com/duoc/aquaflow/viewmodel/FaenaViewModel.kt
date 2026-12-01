@@ -317,11 +317,21 @@ class FaenaViewModel(
             registrarBloqueo("Continuar desde checklist", "Equipo crítico sin conformidad: ${criticos.joinToString { it.titulo }}.")
             return false
         }
+        val reserva = _ui.value.apertura.buzoEmergencia
+        if (reserva != null && !com.duoc.aquaflow.domain.ReglasSecciones.checklistCompletable(checklist, reserva.id)) {
+            _ui.update { it.copy(error = "Completa las evidencias del buzo técnico y del buzo de reserva.") }
+            return false
+        }
         return registrarSeccion("el checklist", desdeResumen, alGuardar, { it.copy(checklist = checklist) }) { r, id -> r.guardarChecklist(id, checklist) }
     }
 
     fun registrarEncuesta(encuesta: EncuestaSalud, desdeResumen: Boolean = false, alGuardar: () -> Unit = {}): Boolean {
         if (!puedeRegistrar()) return false
+        val reserva = _ui.value.apertura.buzoEmergencia
+        if (reserva != null && com.duoc.aquaflow.domain.ReglasSecciones.encuesta(encuesta, reserva.id) != EstadoSeccion.COMPLETA) {
+            _ui.update { it.copy(error = "Completa la encuesta de salud de ambos buzos.") }
+            return false
+        }
         return registrarSeccion("la encuesta de salud", desdeResumen, alGuardar, { it.copy(encuesta = encuesta) }) { r, id -> r.guardarEncuesta(id, encuesta) }
     }
 
