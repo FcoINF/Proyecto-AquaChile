@@ -276,19 +276,13 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 val state by vm.state.collectAsState()
                 HistorialScreen(
                     state = state, tabs = tabsPara(actual.rol), onTab = ::irATab,
-                    nombreUsuario = actual.nombre, rol = actual.rol,
+                    rol = actual.rol,
                     onTexto = vm::onTexto, onCategoria = vm::onCategoria, onFecha = vm::onFecha,
                     onLimpiar = vm::limpiar, onReintentar = vm::reintentar,
                     onDetalle = { nav.navigate("historial/${Uri.encode(it)}") },
                     onCierresRecibidos = if (actual.rol == Rol.JEFE && servidor != null) {
                         { nav.navigate(Ruta.CIERRES_RECIBIDOS) }
-                    } else null,
-                    onSalir = {
-                        sesion.salir()
-                        nav.navigate(Ruta.LOGIN) {
-                            popUpTo(nav.graph.id) { inclusive = true }
-                        }
-                    }
+                    } else null
                 )
             }
         }

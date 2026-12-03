@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +39,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -48,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role as SemanticsRole
@@ -55,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.model.FaenaGuardada
@@ -282,27 +288,62 @@ private fun CabeceraDashboard(
                     role = SemanticsRole.Button
                 },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
                 Row(
-                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 11.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(rol, style = MaterialTheme.typography.labelMedium)
-                    Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(
+                        Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp).rotate(if (mostrarMenuPerfil) 180f else 0f)
+                    )
                 }
             }
-            DropdownMenu(expanded = mostrarMenuPerfil, onDismissRequest = { mostrarMenuPerfil = false }) {
-                DropdownMenuItem(
-                    text = { Text("Cerrar sesión") },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
-                    onClick = {
-                        mostrarMenuPerfil = false
-                        onSalir()
+            val colores = MaterialTheme.colorScheme
+            MaterialTheme(
+                colorScheme = colores.copy(surfaceContainer = colores.surface),
+                shapes = MaterialTheme.shapes.copy(extraSmall = MaterialTheme.shapes.medium)
+            ) {
+                DropdownMenu(
+                    expanded = mostrarMenuPerfil,
+                    onDismissRequest = { mostrarMenuPerfil = false },
+                    modifier = Modifier.width(224.dp),
+                    offset = DpOffset(0.dp, 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(color = colores.primaryContainer, contentColor = colores.onPrimaryContainer, shape = CircleShape) {
+                            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.padding(9.dp).size(18.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(usuario.nombre.ifBlank { rol }, style = MaterialTheme.typography.titleSmall)
+                            if (usuario.nombre.isNotBlank()) {
+                                Text(rol, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+                            }
+                        }
                     }
-                )
+                    HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = colores.outlineVariant)
+                    DropdownMenuItem(
+                        text = { Text("Cerrar sesión", style = MaterialTheme.typography.labelLarge) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                        colors = MenuDefaults.itemColors(textColor = colores.error, leadingIconColor = colores.error),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        onClick = {
+                            mostrarMenuPerfil = false
+                            onSalir()
+                        }
+                    )
+                }
             }
         }
     }

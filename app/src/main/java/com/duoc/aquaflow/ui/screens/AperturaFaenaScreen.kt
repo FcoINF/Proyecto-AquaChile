@@ -2,20 +2,22 @@ package com.duoc.aquaflow.ui.screens
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -29,9 +31,14 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -39,11 +46,14 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -59,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -67,11 +78,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
@@ -168,33 +181,61 @@ fun AperturaFaenaScreen(
     if (confirmarRecuperacion) {
         AlertDialog(
             onDismissRequest = { confirmarRecuperacion = false },
-            title = { Text("¿Recuperar la última apertura?") },
-            text = { Text("Reemplazará los datos en pantalla por tu última apertura guardada. Guarda primero si quieres conservar los cambios actuales.") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            icon = { Icon(Icons.Filled.Restore, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("Recuperar última apertura") },
+            text = { Text("La apertura guardada reemplazará los datos en pantalla. Cancela si necesitas guardar primero los cambios actuales.") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmarRecuperacion = false
-                    onRecuperar()
-                }) { Text("Recuperar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmarRecuperacion = false }) { Text("Cancelar") }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            confirmarRecuperacion = false
+                            onRecuperar()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Recuperar apertura") }
+                    OutlinedButton(
+                        onClick = { confirmarRecuperacion = false },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Cancelar") }
+                }
             }
         )
     }
 
     if (confirmarSalida) {
+        val colores = MaterialTheme.colorScheme
         AlertDialog(
             onDismissRequest = { confirmarSalida = false },
+            containerColor = colores.surface,
             title = { Text("¿Salir de la apertura?") },
-            text = { Text("Los cambios no guardados se perderán. La apertura guardada se conserva.") },
+            text = { Text("Si sales ahora, perderás los cambios sin guardar. El borrador que ya guardaste se conservará.") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmarSalida = false
-                    onSalir()
-                }) { Text("Salir") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmarSalida = false }) { Text("Seguir editando") }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { confirmarSalida = false },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text("Seguir editando", textAlign = TextAlign.Center)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            confirmarSalida = false
+                            onSalir()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.error),
+                        border = BorderStroke(1.dp, colores.error.copy(alpha = 0.55f))
+                    ) {
+                        Text("Salir sin guardar", textAlign = TextAlign.Center)
+                    }
+                }
             }
         )
     }
@@ -211,27 +252,59 @@ fun AperturaFaenaScreen(
                     confirmarSalida = true
                 },
                 acciones = {
-                    if (!editandoResumen) Box {
+                    if (!editandoResumen) Box(Modifier.padding(end = 8.dp)) {
+                        val colores = MaterialTheme.colorScheme
                         IconButton(
                             onClick = {
                                 focusManager.clearFocus()
                                 mostrarMenuAcciones = true
                             },
-                            enabled = !ui.ocupado
-                        ) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones")
-                        }
-                        DropdownMenu(
-                            expanded = mostrarMenuAcciones,
-                            onDismissRequest = { mostrarMenuAcciones = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Recuperar última apertura") },
-                                onClick = {
-                                    mostrarMenuAcciones = false
-                                    confirmarRecuperacion = true
-                                }
+                            enabled = !ui.ocupado,
+                            modifier = Modifier.size(48.dp),
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = if (mostrarMenuAcciones) colores.primary else colores.primaryContainer,
+                                contentColor = if (mostrarMenuAcciones) colores.onPrimary else colores.primary
                             )
+                        ) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "Opciones de apertura")
+                        }
+                        MaterialTheme(
+                            colorScheme = colores.copy(surfaceContainer = colores.surface),
+                            shapes = MaterialTheme.shapes.copy(extraSmall = MaterialTheme.shapes.medium)
+                        ) {
+                            DropdownMenu(
+                                expanded = mostrarMenuAcciones,
+                                onDismissRequest = { mostrarMenuAcciones = false },
+                                modifier = Modifier.widthIn(max = 280.dp),
+                                offset = DpOffset(0.dp, 6.dp)
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text("Recuperar última apertura", style = MaterialTheme.typography.labelLarge)
+                                            Text(
+                                                "Usar como base para esta faena",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colores.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Surface(
+                                            shape = MaterialTheme.shapes.small,
+                                            color = colores.primaryContainer,
+                                            contentColor = colores.primary
+                                        ) {
+                                            Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.padding(8.dp).size(20.dp))
+                                        }
+                                    },
+                                    modifier = Modifier.heightIn(min = 64.dp),
+                                    onClick = {
+                                        mostrarMenuAcciones = false
+                                        confirmarRecuperacion = true
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -646,7 +719,6 @@ private fun ProgresoApertura() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeatherConditionsCard(
     meteorologia: MeteorologiaUi,
@@ -706,29 +778,71 @@ private fun WeatherConditionsCard(
                     )
                 }
                 if (!meteorologia.cargando) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (datos != null) {
-                            TextButton(onClick = { mostrarDetalles = !mostrarDetalles }) {
-                                Text(if (mostrarDetalles) "Ocultar detalles" else "Ver detalles del modelo")
-                            }
-                        }
-                        if (onActualizar != null) TextButton(onClick = onActualizar) {
-                            Text(if (datos != null) "Actualizar" else "Reintentar consulta")
-                        }
-                    }
-                    if (datos != null && mostrarDetalles) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                java.lang.String.format(
-                                    java.util.Locale.ROOT,
-                                    "Punto del modelo: %.2f°, %.2f°",
-                                    datos.latitudModelo,
-                                    datos.longitudModelo
-                                ),
-                                style = MaterialTheme.typography.bodySmall
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (onActualizar != null) FilledTonalButton(
+                            onClick = onActualizar,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.small,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colores.primaryContainer,
+                                contentColor = colores.onPrimaryContainer
                             )
-                            Text("Hora del modelo: ${fechaMaritima(datos.horaModelo)}", style = MaterialTheme.typography.bodySmall)
-                            Text("Consulta: ${fechaMaritima(datos.consultadaEn)}", style = MaterialTheme.typography.bodySmall)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (datos != null) "Actualizar pronóstico" else "Reintentar consulta",
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        if (datos != null) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.small,
+                                color = colores.secondaryContainer,
+                                border = BorderStroke(1.dp, colores.outlineVariant)
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .toggleable(mostrarDetalles, role = Role.Button, onValueChange = { mostrarDetalles = it })
+                                            .semantics { stateDescription = if (mostrarDetalles) "Expandida" else "Contraída" }
+                                            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Ver detalles del modelo", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                        Icon(
+                                            Icons.Default.ExpandMore,
+                                            contentDescription = null,
+                                            tint = colores.primary,
+                                            modifier = Modifier.size(20.dp).rotate(if (mostrarDetalles) 180f else 0f)
+                                        )
+                                    }
+                                    if (mostrarDetalles) {
+                                        HorizontalDivider(color = colores.outlineVariant)
+                                        Column(
+                                            Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                java.lang.String.format(
+                                                    java.util.Locale.ROOT,
+                                                    "Punto del modelo: %.2f°, %.2f°",
+                                                    datos.latitudModelo,
+                                                    datos.longitudModelo
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text("Hora del modelo: ${fechaMaritima(datos.horaModelo)}", style = MaterialTheme.typography.bodySmall)
+                                            Text("Consulta: ${fechaMaritima(datos.consultadaEn)}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

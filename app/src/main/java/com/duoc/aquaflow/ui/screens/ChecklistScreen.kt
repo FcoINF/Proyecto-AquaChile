@@ -3,6 +3,7 @@ package com.duoc.aquaflow.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,6 +11,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.aquaflow.data.local.EvidenciasFotos
@@ -247,9 +252,6 @@ fun ChecklistScreenContent(
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
-            mensaje?.let {
-                Text(it, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            }
             val bloqueados = items.filter { it.estado == EstadoEquipo.NO_CUMPLE }
             if (bloqueados.isNotEmpty()) {
                 val motivo = "Equipo crítico sin conformidad: ${bloqueados.joinToString { it.titulo }}."
@@ -264,10 +266,47 @@ fun ChecklistScreenContent(
             }
 
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!checklistCompletable && primerPendiente >= 0) {
-                    TextButton(enabled = !ocupado, onClick = {
-                        alcance.launch { lista.animateScrollToItem(primerPendiente + 2) }
-                    }) { Text("Ir al primer equipo pendiente") }
+                val hayPendiente = !checklistCompletable && primerPendiente >= 0
+                if (mensaje != null || hayPendiente) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                    ) {
+                        Column {
+                            mensaje?.let {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .semantics { liveRegion = LiveRegionMode.Polite },
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            if (hayPendiente) {
+                                if (mensaje != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Surface(
+                                    enabled = !ocupado,
+                                    onClick = { alcance.launch { lista.animateScrollToItem(primerPendiente + 2) } },
+                                    color = Color.Transparent,
+                                    contentColor = if (ocupado) MaterialTheme.colorScheme.onSurfaceVariant else AquaAzulAccion
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Ir al primer equipo pendiente", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                        Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 AccionFaena(
                     texto = if (editandoResumen) "Guardar cambios" else "Continuar a Salud",

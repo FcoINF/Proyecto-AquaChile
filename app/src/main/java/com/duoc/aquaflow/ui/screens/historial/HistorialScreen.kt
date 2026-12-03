@@ -1,5 +1,6 @@
 package com.duoc.aquaflow.ui.screens.historial
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -18,19 +19,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -38,13 +39,14 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -58,21 +60,27 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.DateFormat
 import com.duoc.aquaflow.domain.CategoriaHistorial
 import com.duoc.aquaflow.domain.HistorialFiltro
 import com.duoc.aquaflow.model.EstadoFaena
@@ -119,7 +127,6 @@ private data class EstiloTarjetaFaena(
 fun HistorialScreen(
     state: HistorialUiState,
     tabs: List<Tab>,
-    nombreUsuario: String,
     rol: Rol,
     onTexto: (String) -> Unit,
     onFecha: (String) -> Unit = {},
@@ -128,13 +135,11 @@ fun HistorialScreen(
     onReintentar: () -> Unit,
     onDetalle: (String) -> Unit,
     onTab: (Tab) -> Unit,
-    onCierresRecibidos: (() -> Unit)? = null,
-    onSalir: () -> Unit
+    onCierresRecibidos: (() -> Unit)? = null
 ) {
     val filtro = state.filtro
     var mostrarCalendario by remember { mutableStateOf(false) }
-    var mostrarPerfil by remember { mutableStateOf(false) }
-    var mostrarBuzos by remember { mutableStateOf(false) }
+    var mostrarBuzos by rememberSaveable { mutableStateOf(false) }
 
     val fuenteOperaciones = state.todasFaenas.ifEmpty { state.faenas }
     val operacionesActivas = remember(fuenteOperaciones) {
@@ -147,70 +152,13 @@ fun HistorialScreen(
     }
 
     if (mostrarCalendario) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = filtro.fecha.aMillisUtc())
-        DatePickerDialog(
-            onDismissRequest = { mostrarCalendario = false },
-            confirmButton = {
-                TextButton(
-                    enabled = datePickerState.selectedDateMillis != null,
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis -> onFecha(millis.aFechaUtc()) }
-                        mostrarCalendario = false
-                    }
-                ) { Text("Aplicar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { mostrarCalendario = false }) { Text("Cancelar") }
-            }
-        ) {
-            DatePicker(state = datePickerState, showModeToggle = false)
-        }
-    }
-    if (mostrarPerfil) {
-        AlertDialog(
-            onDismissRequest = { mostrarPerfil = false },
-            title = { Text("Perfil") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(nombreUsuario, style = MaterialTheme.typography.titleSmall)
-                    Text(if (rol == Rol.JEFE) "Jefe" else rol.texto, style = MaterialTheme.typography.bodySmall, color = HistorialSecundario)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = onSalir) {
-                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                    Spacer(Modifier.size(6.dp))
-                    Text("Cerrar sesión")
-                }
-            },
-            dismissButton = { TextButton(onClick = { mostrarPerfil = false }) { Text("Cancelar") } }
-        )
+        CalendarioHistorial(filtro.fecha, onCerrar = { mostrarCalendario = false }, onAplicar = {
+            onFecha(it)
+            mostrarCalendario = false
+        })
     }
     Scaffold(
-        topBar = {
-            BarraFaena(
-                titulo = "Historial de faenas",
-                acciones = {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = CircleShape,
-                        modifier = Modifier.padding(end = 8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                rol.texto,
-                                modifier = Modifier.padding(start = 10.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            IconButton(onClick = { mostrarPerfil = true }) {
-                                Icon(Icons.Default.Person, contentDescription = "Abrir perfil", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                }
-            )
-        },
+        topBar = { BarraFaena(titulo = "Historial de faenas") },
         bottomBar = { MainBottomBar(Tab.HISTORIAL, tabs, onTab) },
         containerColor = HistorialFondo
     ) { padding ->
@@ -219,22 +167,7 @@ fun HistorialScreen(
             contentPadding = PaddingValues(horizontal = 19.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !mostrarBuzos,
-                        onClick = { mostrarBuzos = false },
-                        label = { Text("Faenas") },
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                    FilterChip(
-                        selected = mostrarBuzos,
-                        onClick = { mostrarBuzos = true },
-                        label = { Text("Buzos") },
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                }
-            }
+            item { SelectorHistorial(mostrarBuzos, onSeleccionar = { mostrarBuzos = it }) }
             if (mostrarBuzos) {
                 item {
                     Text(
@@ -402,6 +335,112 @@ fun HistorialScreen(
                     FaenaHistorialCard(item = item, rol = rol, onDetalle = { onDetalle(item.id) })
                 }
             }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarioHistorial(fecha: String, onCerrar: () -> Unit, onAplicar: (String) -> Unit) {
+    val locale = remember { Locale.forLanguageTag("es-CL") }
+    val contexto = LocalContext.current
+    val configuracion = LocalConfiguration.current
+    val configuracionCalendario = remember(configuracion, locale) {
+        Configuration(configuracion).apply { setLocale(locale) }
+    }
+    val contextoCalendario = remember(contexto, configuracionCalendario) {
+        contexto.createConfigurationContext(configuracionCalendario)
+    }
+    val formato = remember(locale) {
+        DateFormat.getDateInstance(DateFormat.LONG, locale).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+    }
+    val estado = remember(fecha, locale) {
+        DatePickerState(locale = locale, initialSelectedDateMillis = fecha.aMillisUtc())
+    }
+    val seleccion = estado.selectedDateMillis
+    val colores = MaterialTheme.colorScheme
+    val coloresCalendario = DatePickerDefaults.colors(containerColor = colores.surface)
+    DatePickerDialog(
+        onDismissRequest = onCerrar,
+        colors = coloresCalendario,
+        confirmButton = {
+            Button(enabled = seleccion != null, onClick = {
+                seleccion?.let { onAplicar(it.aFechaUtc()) }
+            }) { Text("Aplicar filtro") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCerrar) { Text("Cancelar") }
+        }
+    ) {
+        CompositionLocalProvider(
+            LocalContext provides contextoCalendario,
+            LocalConfiguration provides configuracionCalendario
+        ) {
+            DatePicker(
+                state = estado,
+                colors = coloresCalendario,
+                showModeToggle = false,
+                title = {
+                    Text(
+                        "Filtrar por fecha",
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colores.primary
+                    )
+                },
+                headline = {
+                    Text(
+                        seleccion?.let { formato.format(Date(it)) } ?: "Selecciona un día",
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = colores.onSurface
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectorHistorial(mostrarBuzos: Boolean, onSeleccionar: (Boolean) -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    val formaOpcion = MaterialTheme.shapes.small
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = colores.surface,
+        border = BorderStroke(1.dp, colores.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier.selectableGroup().padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            listOf(
+                "Faenas" to Icons.AutoMirrored.Filled.List,
+                "Buzos" to Icons.Default.Group
+            ).forEachIndexed { indice, (etiqueta, icono) ->
+                val esBuzos = indice == 1
+                val seleccionado = mostrarBuzos == esBuzos
+                val contenido = if (seleccionado) colores.onPrimary else colores.onSurfaceVariant
+                Row(
+                    modifier = Modifier.weight(1f).clip(formaOpcion)
+                        .background(if (seleccionado) colores.primary else colores.secondaryContainer)
+                        .selectable(seleccionado, role = Role.Tab, onClick = { onSeleccionar(esBuzos) })
+                        .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        icono,
+                        contentDescription = null,
+                        tint = contenido,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(etiqueta, style = MaterialTheme.typography.titleSmall, color = contenido)
+                }
             }
         }
     }
@@ -871,9 +910,8 @@ fun HistorialScreenPreview() {
         HistorialScreen(
             state = HistorialUiState(cargando = false, filtro = HistorialFiltro()),
             tabs = listOf(Tab.INICIO, Tab.HISTORIAL),
-            nombreUsuario = "Jefe",
             rol = Rol.JEFE,
-            onTexto = {}, onCategoria = {}, onLimpiar = {}, onReintentar = {}, onDetalle = {}, onTab = {}, onSalir = {}
+            onTexto = {}, onCategoria = {}, onLimpiar = {}, onReintentar = {}, onDetalle = {}, onTab = {}
         )
     }
 }
