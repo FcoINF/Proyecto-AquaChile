@@ -10,8 +10,11 @@ CREATE INDEX IF NOT EXISTS aperturas_supervisor ON aperturas(supervisor);
 CREATE TABLE IF NOT EXISTS buzos (
     id VARCHAR(80) PRIMARY KEY,
     nombre VARCHAR(120) NOT NULL,
-    activo BOOLEAN NOT NULL
+    activo BOOLEAN NOT NULL,
+    categoria VARCHAR(40) DEFAULT 'BASICO_MARISCADOR' NOT NULL
 );
+
+ALTER TABLE buzos ADD COLUMN IF NOT EXISTS categoria VARCHAR(40) DEFAULT 'BASICO_MARISCADOR' NOT NULL;
 
 CREATE TABLE IF NOT EXISTS cierres_historicos (
     id UUID PRIMARY KEY REFERENCES aperturas(id),
@@ -41,15 +44,31 @@ CREATE TABLE IF NOT EXISTS catalogo_demo_inicializado (
     version INT PRIMARY KEY
 );
 
-INSERT INTO buzos (id, nombre, activo)
-SELECT demo.id, demo.nombre, TRUE FROM (VALUES
-    ('BUZO-1', 'Buzo Demo Alfa'), ('BUZO-2', 'Buzo Demo Bravo'), ('BUZO-3', 'Buzo Demo Charlie'),
-    ('BUZO-4', 'Buzo Demo Delta'), ('BUZO-5', 'Buzo Demo Eco')
-) AS demo(id, nombre)
+INSERT INTO buzos (id, nombre, activo, categoria)
+SELECT demo.id, demo.nombre, TRUE, demo.categoria FROM (VALUES
+    ('BUZO-1', 'Buzo Demo Alfa', 'BASICO_MARISCADOR'),
+    ('BUZO-2', 'Buzo Demo Bravo', 'BASICO_MARISCADOR'),
+    ('BUZO-3', 'Buzo Demo Charlie', 'INTERMEDIO'),
+    ('BUZO-4', 'Buzo Demo Delta', 'INTERMEDIO'),
+    ('BUZO-5', 'Buzo Demo Eco', 'AVANZADO')
+) AS demo(id, nombre, categoria)
 WHERE NOT EXISTS (SELECT 1 FROM catalogo_demo_inicializado WHERE version = 1)
   AND NOT EXISTS (SELECT 1 FROM buzos WHERE buzos.id = demo.id);
 
 MERGE INTO catalogo_demo_inicializado (version) KEY(version) VALUES (1);
+
+UPDATE buzos SET categoria = CASE id
+    WHEN 'BUZO-1' THEN 'BASICO_MARISCADOR'
+    WHEN 'BUZO-2' THEN 'BASICO_MARISCADOR'
+    WHEN 'BUZO-3' THEN 'INTERMEDIO'
+    WHEN 'BUZO-4' THEN 'INTERMEDIO'
+    WHEN 'BUZO-5' THEN 'AVANZADO'
+    ELSE categoria
+END
+WHERE id IN ('BUZO-1', 'BUZO-2', 'BUZO-3', 'BUZO-4', 'BUZO-5')
+  AND NOT EXISTS (SELECT 1 FROM catalogo_demo_inicializado WHERE version = 2);
+
+MERGE INTO catalogo_demo_inicializado (version) KEY(version) VALUES (2);
 
 CREATE TABLE IF NOT EXISTS evidencias_faena (
     faena UUID NOT NULL REFERENCES expedientes(id) ON DELETE CASCADE,

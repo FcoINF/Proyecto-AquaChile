@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.duoc.aquaflow.domain.CategoriaHistorial
 import com.duoc.aquaflow.domain.HistorialFiltro
 import com.duoc.aquaflow.model.EstadoFaena
+import com.duoc.aquaflow.model.EstadoDiarioBuzo
 import com.duoc.aquaflow.model.HistorialItem
 import com.duoc.aquaflow.model.ResultadoFaena
 import com.duoc.aquaflow.model.Rol
@@ -133,6 +134,7 @@ fun HistorialScreen(
     val filtro = state.filtro
     var mostrarCalendario by remember { mutableStateOf(false) }
     var mostrarPerfil by remember { mutableStateOf(false) }
+    var mostrarBuzos by remember { mutableStateOf(false) }
 
     val fuenteOperaciones = state.todasFaenas.ifEmpty { state.faenas }
     val operacionesActivas = remember(fuenteOperaciones) {
@@ -217,6 +219,51 @@ fun HistorialScreen(
             contentPadding = PaddingValues(horizontal = 19.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !mostrarBuzos,
+                        onClick = { mostrarBuzos = false },
+                        label = { Text("Faenas") },
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    FilterChip(
+                        selected = mostrarBuzos,
+                        onClick = { mostrarBuzos = true },
+                        label = { Text("Buzos") },
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+            }
+            if (mostrarBuzos) {
+                item {
+                    Text(
+                        "ESTADO DIARIO E HISTORIAL POR BUZO",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF42658C),
+                        fontSize = 12.sp
+                    )
+                }
+                when {
+                    state.cargando -> item {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Text("Cargando historial de buzos…", Modifier.padding(18.dp), color = HistorialSecundario)
+                        }
+                    }
+                    state.error != null -> item {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(state.error, color = MaterialTheme.colorScheme.error)
+                                OutlinedButton(onClick = onReintentar) { Text("Reintentar") }
+                            }
+                        }
+                    }
+                    else -> items(state.buzos, key = { it.buzo.id }) { buzo ->
+                        BuzoEstadoCard(buzo)
+                    }
+                }
+            } else {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     IndicadorCard("TOTAL FAENAS", "${state.total}", "reg", "faenas registradas", Icons.AutoMirrored.Filled.DirectionsRun, Modifier.weight(1f), AquaAzulAccion)
@@ -353,6 +400,102 @@ fun HistorialScreen(
                 }
                 else -> items(state.faenas, key = { it.id }) { item ->
                     FaenaHistorialCard(item = item, rol = rol, onDetalle = { onDetalle(item.id) })
+                }
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BuzoEstadoCard(estado: EstadoDiarioBuzo) {
+    var expandido by remember(estado.buzo.id) { mutableStateOf(false) }
+    val acento = if (estado.bloqueado) AquaRojoEstado else AquaVerdeEstado
+    val fondo = if (estado.bloqueado) Color(0xFFFEF2F2) else Color(0xFFE5F8F1)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, acento.copy(alpha = 0.45f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Default.Group, contentDescription = null, tint = HistorialAzul)
+                Column(Modifier.weight(1f)) {
+                    Text(estado.buzo.nombre, fontWeight = FontWeight.Bold, color = HistorialTexto)
+                    Text("ID: ${estado.buzo.id}", style = MaterialTheme.typography.bodySmall, color = HistorialSecundario)
+                }
+                Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        estado.buzo.categoria.etiqueta,
+                        Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        color = HistorialAzulNoche,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Surface(color = fondo, shape = RoundedCornerShape(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        "Hoy (${estado.fecha}): ${estado.inmersionesHoy}/${estado.buzo.categoria.maxInmersionesDiarias} inmersiones · ${estado.minutosHoy}/${estado.buzo.categoria.maxMinutosDiarios} min",
+                        color = HistorialTexto,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (estado.bloqueado) "Bloqueado por límite diario: ${estado.motivoBloqueo}" else "Disponible",
+                        color = acento,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = { expandido = !expandido },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (expandido) "Ocultar historial (${estado.historial.size})" else "Ver historial (${estado.historial.size})")
+            }
+            if (expandido) {
+                if (estado.historial.isEmpty()) {
+                    Text("Este buzo aún no tiene inmersiones registradas.", color = HistorialSecundario, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    estado.historial.forEach { inmersion ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFF7F9FC),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    "${inmersion.fecha} · ${inmersion.centroCultivo.ifBlank { "Centro sin asignar" }}",
+                                    color = HistorialTexto,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                val duracion = inmersion.duracionMinutos?.let { "$it min" } ?: "En curso"
+                                Text(
+                                    "Duración: $duracion · Estado: ${inmersion.estado.name.replace('_', ' ')}",
+                                    color = HistorialSecundario,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                inmersion.profundidadMaximaMetros?.let {
+                                    Text(
+                                        "Profundidad máxima: ${String.format(Locale.ROOT, "%.1f", it)} m",
+                                        color = HistorialSecundario,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                if (inmersion.observaciones.isNotBlank()) {
+                                    Text("Observación: ${inmersion.observaciones}", color = HistorialSecundario, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

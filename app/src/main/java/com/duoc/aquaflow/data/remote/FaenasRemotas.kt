@@ -78,7 +78,8 @@ data class AperturaDatos(
     val embarcacionLista: Boolean?,
     val comunicacionesOperativas: Boolean?,
     val meteorologia: CondicionesMaritimas? = null,
-    val buzoEmergencia: com.duoc.aquaflow.model.FichaBuzo? = null
+    val buzoEmergencia: com.duoc.aquaflow.model.FichaBuzo? = null,
+    val categoria: CategoriaBuzo? = null
 ) {
     constructor(apertura: PreChequeo) : this(
         centroCultivo = apertura.centroCultivo,
@@ -99,7 +100,8 @@ data class AperturaDatos(
         embarcacionLista = apertura.embarcacionLista,
         comunicacionesOperativas = apertura.comunicacionesOperativas,
         meteorologia = apertura.meteorologia,
-        buzoEmergencia = apertura.buzoEmergencia
+        buzoEmergencia = apertura.buzoEmergencia,
+        categoria = apertura.categoria
     )
 }
 

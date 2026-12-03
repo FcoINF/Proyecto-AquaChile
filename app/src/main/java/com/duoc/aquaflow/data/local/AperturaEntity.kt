@@ -1,12 +1,14 @@
 package com.duoc.aquaflow.data.local
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.model.ResumenFaena
 import com.duoc.aquaflow.model.CondicionesMaritimas
+import com.duoc.aquaflow.model.CategoriaBuzo
 import com.google.gson.Gson
 
 private val gsonApertura = Gson()
@@ -45,7 +47,9 @@ data class AperturaEntity(
     val intentosBloqueadosJson: String = "[]",
     val meteorologiaJson: String? = null,
     val planInmersionJson: String? = null, // Conserva los datos de instalaciones que ya usaron el formulario.
-    val buzoEmergenciaJson: String? = null
+    val buzoEmergenciaJson: String? = null,
+    @ColumnInfo(defaultValue = "'BASICO_MARISCADOR'")
+    val categoria: String = CategoriaBuzo.BASICO_MARISCADOR.name
 ) {
     fun aModelo() = PreChequeo(
         id, centroCultivo, fecha, hora, buzoAsignado, supervisorACargo,
@@ -54,7 +58,8 @@ data class AperturaEntity(
         vigenciaExamenPreocupacional, puntajeCalbuco, testEsfuerzoVigente,
         vigenciaTestEsfuerzo, buzoEmergenciaDisponible,
         meteorologiaJson?.let { gsonApertura.fromJson(it, CondicionesMaritimas::class.java) },
-        buzoEmergenciaJson?.let { gsonApertura.fromJson(it, FichaBuzo::class.java) }
+        buzoEmergenciaJson?.let { gsonApertura.fromJson(it, FichaBuzo::class.java) },
+        CategoriaBuzo.valueOf(categoria)
     )
 
     fun aFaena() = FaenaGuardada(
@@ -81,7 +86,8 @@ data class AperturaEntity(
             apertura.puntajeCalbuco, apertura.testEsfuerzoVigente, apertura.vigenciaTestEsfuerzo,
             apertura.buzoEmergenciaDisponible, actualizadoEn,
             meteorologiaJson = apertura.meteorologia?.let(gsonApertura::toJson),
-            buzoEmergenciaJson = apertura.buzoEmergencia?.let(gsonApertura::toJson)
+            buzoEmergenciaJson = apertura.buzoEmergencia?.let(gsonApertura::toJson),
+            categoria = apertura.categoria.name
         )
     }
 }
@@ -96,4 +102,5 @@ internal fun AperturaEntity.mismosDatosQue(otra: AperturaEntity) =
         vigenciaExamenPreocupacional == otra.vigenciaExamenPreocupacional &&
         puntajeCalbuco == otra.puntajeCalbuco && testEsfuerzoVigente == otra.testEsfuerzoVigente &&
         vigenciaTestEsfuerzo == otra.vigenciaTestEsfuerzo &&
-        buzoEmergenciaDisponible == otra.buzoEmergenciaDisponible && buzoEmergenciaJson == otra.buzoEmergenciaJson
+        buzoEmergenciaDisponible == otra.buzoEmergenciaDisponible &&
+        buzoEmergenciaJson == otra.buzoEmergenciaJson && categoria == otra.categoria

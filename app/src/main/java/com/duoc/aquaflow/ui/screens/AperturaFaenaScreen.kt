@@ -77,11 +77,15 @@ import androidx.core.view.WindowCompat
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.model.CENTROS_MARITIMOS
+import com.duoc.aquaflow.model.BuzosEjemplo
 import com.duoc.aquaflow.model.FichaBuzo
 import com.duoc.aquaflow.model.PreChequeo
+import com.duoc.aquaflow.model.calcularEstadoDiarioBuzo
 import com.duoc.aquaflow.ui.components.AccionBorradorFaena
 import com.duoc.aquaflow.ui.components.AccionFaena
+import com.duoc.aquaflow.ui.components.AquaPickerOption
 import com.duoc.aquaflow.ui.components.AquaOptionPicker
+import com.duoc.aquaflow.ui.components.AquaOptionPickerEnriquecido
 import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.CampoFecha
@@ -138,14 +142,27 @@ fun AperturaFaenaScreen(
     val centrosIds = CENTROS_MARITIMOS.associate { it.nombre to it.id }
     val centroSeleccionado = CENTROS_MARITIMOS.firstOrNull { it.id == apertura.centroId }
 
-    val buzosAsignados = listOf(
-        "Buzo Demo Alfa",
-        "Buzo Demo Bravo",
-        "Buzo Demo Charlie",
-        "Buzo Demo Delta",
-        "Buzo Demo Eco"
-    )
-    val buzosIds = buzosAsignados.mapIndexed { indice, nombre -> nombre to "BUZO-${indice + 1}" }.toMap()
+    val buzos = BuzosEjemplo.todos
+    val opcionesTecnico = buzos
+        .filter { it.id != apertura.buzoEmergencia?.id }
+        .map { buzo ->
+            val estado = calcularEstadoDiarioBuzo(
+                buzo = buzo,
+                fecha = apertura.fecha,
+                faenas = ui.faenasRegistradas,
+                aperturaActualId = apertura.id
+            )
+            AquaPickerOption(
+                id = buzo.id,
+                title = buzo.nombre,
+                detail = when {
+                    ui.faenasCargando -> "Consultando el uso diario…"
+                    ui.faenasError != null -> "No se pudo comprobar el límite diario."
+                    else -> estado.detalleDiario
+                },
+                enabled = !ui.faenasCargando && ui.faenasError == null && !estado.bloqueado
+            )
+        }
     val bloqueoEsfuerzo = Reglas.bloqueoTestEsfuerzo(apertura)
 
     if (confirmarRecuperacion) {
@@ -341,7 +358,7 @@ fun AperturaFaenaScreen(
             TarjetaBuzo(
                 titulo = "Buzo técnico asignado",
                 ficha = apertura.fichaBuzo,
-                opciones = buzosAsignados.filter { it != apertura.buzoEmergencia?.nombre },
+                opciones = opcionesTecnico,
                 permiteAsignar = !editandoResumen,
                 ocupado = ui.ocupado,
                 fechaFaena = apertura.fecha,
@@ -349,16 +366,22 @@ fun AperturaFaenaScreen(
                 onCalendario = { calendarioActivo = it },
                 imcTexto = ui.imcTexto,
                 onEditarImc = onEditarImc,
-                onSeleccionar = { nombre ->
+                onSeleccionar = { opcion ->
                     focusManager.clearFocus()
-                    val id = buzosIds.getValue(nombre)
-                    val mismoBuzo = apertura.buzoAsignado == nombre &&
-                        apertura.buzoId in listOf("", "LEGACY-BUZO", id)
+                    val buzo = buzos.first { it.id == opcion.id }
+                    val mismoBuzo = apertura.buzoAsignado == opcion.title &&
+                        apertura.buzoId in listOf("", "LEGACY-BUZO", buzo.id)
                     if (mismoBuzo) {
-                        if (apertura.buzoId != id) onCambiar(apertura.copy(buzoId = id))
+                        if (apertura.buzoId != buzo.id || apertura.categoria != buzo.categoria) {
+                            onCambiar(apertura.copy(buzoId = buzo.id, categoria = buzo.categoria))
+                        }
                     } else {
                         calendarioActivo = null
-                        onCambiar(apertura.conFichaBuzo(FichaBuzo(id = id, nombre = nombre)))
+                        onCambiar(apertura.conFichaBuzo(FichaBuzo(
+                            id = buzo.id,
+                            nombre = buzo.nombre,
+                            categoria = buzo.categoria
+                        )))
                     }
                 },
                 onCambiarFicha = { onCambiar(apertura.conFichaBuzo(it)) }
@@ -368,7 +391,15 @@ fun AperturaFaenaScreen(
             TarjetaBuzo(
                 titulo = "Buzo de emergencia",
                 ficha = emergencia ?: FichaBuzo(),
-                opciones = buzosAsignados.filter { it != apertura.buzoAsignado },
+                opciones = buzos
+                    .filter { it.id != apertura.buzoId }
+                    .map { buzo ->
+                        AquaPickerOption(
+                            id = buzo.id,
+                            title = buzo.nombre,
+                            detail = buzo.categoria.etiqueta
+                        )
+                    },
                 permiteAsignar = true,
                 ocupado = ui.ocupado,
                 fechaFaena = apertura.fecha,
@@ -382,13 +413,17 @@ fun AperturaFaenaScreen(
                         onCambiar(apertura.copy(buzoEmergencia = emergencia.copy(imc = valor)))
                     }
                 },
-                onSeleccionar = { nombre ->
+                onSeleccionar = { opcion ->
                     focusManager.clearFocus()
-                    val id = buzosIds.getValue(nombre)
-                    if (id != emergencia?.id) {
+                    val buzo = buzos.first { it.id == opcion.id }
+                    if (buzo.id != emergencia?.id) {
                         calendarioActivo = null
                         onCambiar(apertura.copy(
-                            buzoEmergencia = FichaBuzo(id = id, nombre = nombre),
+                            buzoEmergencia = FichaBuzo(
+                                id = buzo.id,
+                                nombre = buzo.nombre,
+                                categoria = buzo.categoria
+                            ),
                             buzoEmergenciaDisponible = null
                         ))
                     }
@@ -437,7 +472,7 @@ fun AperturaFaenaScreen(
 private fun TarjetaBuzo(
     titulo: String,
     ficha: FichaBuzo,
-    opciones: List<String>,
+    opciones: List<AquaPickerOption>,
     permiteAsignar: Boolean,
     ocupado: Boolean,
     fechaFaena: String,
@@ -445,7 +480,7 @@ private fun TarjetaBuzo(
     onCalendario: (CalendarioVigencia?) -> Unit,
     imcTexto: String?,
     onEditarImc: ((String) -> Unit)?,
-    onSeleccionar: (String) -> Unit,
+    onSeleccionar: (AquaPickerOption) -> Unit,
     onCambiarFicha: (FichaBuzo) -> Unit,
     onQuitar: (() -> Unit)? = null
 ) {
@@ -462,7 +497,7 @@ private fun TarjetaBuzo(
         collapsible = true,
         initiallyExpanded = !emergencia
     ) {
-        AquaOptionPicker(
+        AquaOptionPickerEnriquecido(
             title = seleccion,
             value = ficha.nombre,
             placeholder = seleccion,

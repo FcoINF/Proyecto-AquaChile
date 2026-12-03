@@ -20,6 +20,8 @@ class Faenas {
     public record Apertura(UUID id, String supervisorACargo, OffsetDateTime actualizadaEn,
                            AperturaDatos datos, CierreHistorico cierre) {}
 
+    private record RegistroBuzo(AperturaDatos datos, Integer duracionMinutos) {}
+
     private static final String CONSULTA_APERTURAS = """
             SELECT a.*, c.cerrado_en, c.tiempo_fondo, c.profundidad, c.descenso, c.ascenso, c.origen
             FROM aperturas a LEFT JOIN cierres_historicos c ON a.id = c.id
@@ -61,8 +63,58 @@ class Faenas {
         return fila.query(this::leer).optional().orElseThrow(Faenas::noEncontrada);
     }
 
+    void validarLimiteDiario(UUID id, AperturaDatos datos, int duracionActual) {
+        if (datos.buzoId() == null || datos.buzoId().isBlank() || "LEGACY-BUZO".equals(datos.buzoId())) return;
+
+        String categoriaTexto = jdbc.sql("SELECT categoria FROM buzos WHERE id = :id")
+                .param("id", datos.buzoId()).query(String.class).optional()
+                .orElse(CategoriaBuzo.BASICO_MARISCADOR.name());
+        var categoria = CategoriaBuzo.valueOf(categoriaTexto);
+        var registros = jdbc.sql("""
+                SELECT a.datos, b.duracion
+                FROM aperturas a
+                JOIN expedientes e ON e.id = a.id
+                LEFT JOIN bitacoras b ON b.faena = a.id
+                WHERE a.id <> :actual AND e.iniciada_en IS NOT NULL
+                """)
+                .param("actual", id)
+                .query((rs, row) -> {
+                    AperturaDatos aperturaGuardada;
+                    try {
+                        aperturaGuardada = json.readValue(rs.getString("datos"), AperturaDatos.class);
+                    } catch (JsonProcessingException e) {
+                        throw new IllegalStateException("No se pudo leer una apertura registrada.", e);
+                    }
+                    int duracion = rs.getInt("duracion");
+                    return new RegistroBuzo(aperturaGuardada, rs.wasNull() ? null : duracion);
+                })
+                .list()
+                .stream()
+                .filter(registro -> registro.datos().buzoId().equals(datos.buzoId())
+                        && registro.datos().fecha().equals(datos.fecha()))
+                .toList();
+        int minutosPrevios = registros.stream().mapToInt(registro ->
+                registro.duracionMinutos() == null ? 0 : registro.duracionMinutos()).sum();
+        boolean limiteInmersiones = registros.size() >= categoria.maxInmersionesDiarias();
+        boolean limiteMinutos = duracionActual == 0
+                ? minutosPrevios >= categoria.maxMinutosDiarios()
+                : minutosPrevios + duracionActual > categoria.maxMinutosDiarios();
+        if (limiteInmersiones || limiteMinutos) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "El buzo ya alcanzó el límite diario de inmersiones o minutos para su categoría el día "
+                            + datos.fecha() + "."
+            );
+        }
+    }
+
     Guardado guardar(UUID id, String supervisor, AperturaDatos datos) {
+        String categoriaTexto = jdbc.sql("SELECT categoria FROM buzos WHERE id = :id")
+                .param("id", datos.buzoId()).query(String.class).optional()
+                .orElse(CategoriaBuzo.BASICO_MARISCADOR.name());
+        datos = datos.conCategoria(CategoriaBuzo.valueOf(categoriaTexto));
         datos.validarVigencias();
+        validarLimiteDiario(id, datos, 0);
         String contenido;
         try {
             contenido = json.writeValueAsString(datos);

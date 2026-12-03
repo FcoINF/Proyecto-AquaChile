@@ -138,7 +138,8 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 FaenaViewModel(
                     borradores = repository,
                     registro = repository,
-                    persistenciaHabilitada = !MODO_DEMO_SIN_PERSISTENCIA
+                    persistenciaHabilitada = !MODO_DEMO_SIN_PERSISTENCIA,
+                    consultaAperturas = repository
                 )
             }
         }
