@@ -37,7 +37,22 @@ public record AperturaDatos(
         @NotNull @AssertTrue(message = "Confirma la disponibilidad de la embarcación.") Boolean embarcacionLista,
         @NotNull @AssertTrue(message = "Confirma que las comunicaciones están operativas.") Boolean comunicacionesOperativas,
         CondicionesMaritimas meteorologia,
-        @Valid FichaBuzo buzoEmergencia) {
+        @Valid FichaBuzo buzoEmergencia,
+        CategoriaBuzo categoria) {
+
+    public AperturaDatos {
+        if (categoria == null) categoria = CategoriaBuzo.BASICO_MARISCADOR;
+    }
+
+    AperturaDatos conCategoria(CategoriaBuzo nuevaCategoria) {
+        return new AperturaDatos(
+                centroCultivo, centroId, buzoAsignado, buzoId, fecha, hora, edadBuzo, imcBuzo,
+                puntajeCalbuco, examenPreocupacionalVigente, vigenciaExamenPreocupacional,
+                testEsfuerzoVigente, vigenciaTestEsfuerzo, buzoEmergenciaDisponible,
+                condicionesListas, embarcacionLista, comunicacionesOperativas, meteorologia,
+                buzoEmergencia, nuevaCategoria
+        );
+    }
 
     public record CondicionesMaritimas(double latitudModelo, double longitudModelo, long consultadaEn,
             long horaModelo, Double alturaOla, Double periodoOla, Double direccionOla,
@@ -52,7 +67,12 @@ public record AperturaDatos(
             @NotNull @AssertTrue Boolean examenPreocupacionalVigente,
             @NotBlank @Size(max = 10) String vigenciaExamenPreocupacional,
             Boolean testEsfuerzoVigente,
-            @Size(max = 10) String vigenciaTestEsfuerzo) {}
+            @Size(max = 10) String vigenciaTestEsfuerzo,
+            CategoriaBuzo categoria) {
+        public FichaBuzo {
+            if (categoria == null) categoria = CategoriaBuzo.BASICO_MARISCADOR;
+        }
+    }
 
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT);

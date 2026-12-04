@@ -3,14 +3,19 @@ package com.duoc.aquaflow.backend;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -30,6 +35,7 @@ class FaenasApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired Faenas faenas;
+    @Autowired JdbcClient jdbc;
 
     @Test
     void compruebaCredencialesYRellenaElRolDesdeElServidor() throws Exception {
@@ -120,6 +126,88 @@ class FaenasApiTest {
                 .andExpect(jsonPath("$[0].operacion").value("CIERRE"))
                 .andExpect(jsonPath("$[0].responsable").value("supervisor"))
                 .andExpect(jsonPath("$[0].registradaEn").exists());
+    }
+
+    @Test
+    void limiteDiarioDelServidorCuentaInmersionesActivasYExcluyeLaFaenaActual() throws Exception {
+        UUID existente = UUID.randomUUID();
+        AperturaDatos apertura = json.treeToValue(datos()
+                .put("fecha", "20/12/2030")
+                .put("vigenciaExamenPreocupacional", "31/12/2099")
+                .put("vigenciaTestEsfuerzo", "31/12/2099"), AperturaDatos.class);
+        faenas.guardar(existente, "supervisor", apertura);
+        jdbc.sql("""
+                INSERT INTO expedientes (id, version, operacion, contenido, buzo_id, publicado, iniciada_en)
+                VALUES (:id, 1, :operacion, '{}', :buzo, TRUE, :inicio)
+                """).param("id", existente).param("operacion", UUID.randomUUID())
+                .param("buzo", "BUZO-1").param("inicio", OffsetDateTime.now(ZoneOffset.UTC)).update();
+
+        faenas.validarLimiteDiario(existente, apertura, 0);
+        ResponseStatusException error = org.junit.jupiter.api.Assertions.assertThrows(
+                ResponseStatusException.class,
+                () -> faenas.validarLimiteDiario(UUID.randomUUID(), apertura, 0)
+        );
+        org.junit.jupiter.api.Assertions.assertEquals(HttpStatus.CONFLICT.value(), error.getStatusCode().value());
+    }
+
+    @Test
+    void limiteDiarioDelServidorSumaLaDuracionTotalDeLasFaenasCerradas() throws Exception {
+        UUID existente = UUID.randomUUID();
+        ObjectNode datosIntermedio = datos().put("fecha", "21/12/2030")
+                .put("vigenciaExamenPreocupacional", "31/12/2099")
+                .put("vigenciaTestEsfuerzo", "31/12/2099")
+                .put("buzoId", "BUZO-3").put("buzoAsignado", "Buzo Demo Charlie");
+        AperturaDatos apertura = json.treeToValue(datosIntermedio, AperturaDatos.class);
+        faenas.guardar(existente, "supervisor", apertura);
+        jdbc.sql("""
+                INSERT INTO expedientes (id, version, operacion, contenido, buzo_id, publicado, iniciada_en)
+                VALUES (:id, 1, :operacion, '{}', :buzo, TRUE, :inicio)
+                """).param("id", existente).param("operacion", UUID.randomUUID())
+                .param("buzo", "BUZO-3").param("inicio", OffsetDateTime.now(ZoneOffset.UTC)).update();
+        jdbc.sql("""
+                INSERT INTO bitacoras (faena, duracion, observaciones, responsable, salud_salida)
+                VALUES (:id, 150, 'Cierre de prueba', 'supervisor', '{}')
+                """).param("id", existente).update();
+
+        ResponseStatusException error = org.junit.jupiter.api.Assertions.assertThrows(
+                ResponseStatusException.class,
+                () -> faenas.validarLimiteDiario(UUID.randomUUID(), apertura, 0)
+        );
+        org.junit.jupiter.api.Assertions.assertEquals(HttpStatus.CONFLICT.value(), error.getStatusCode().value());
+    }
+
+    @Test
+    void catalogoDeBuzosExponeCategoriasYUsaBasicoCuandoNoSeIndica() throws Exception {
+        mvc.perform(get("/api/buzos/BUZO-5").headers(jefe()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("AVANZADO"));
+
+        mvc.perform(put("/api/buzos/BUZO-TEST-CATEGORIA").headers(jefe())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"Buzo de prueba","activo":true,"categoria":"INTERMEDIO"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("INTERMEDIO"));
+        mvc.perform(put("/api/buzos/BUZO-TEST-CATEGORIA").headers(jefe())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"Buzo de prueba actualizado","activo":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("INTERMEDIO"));
+        mvc.perform(delete("/api/buzos/BUZO-TEST-CATEGORIA").headers(jefe()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(put("/api/buzos/BUZO-TEST-DEFAULT").headers(jefe())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"Buzo sin categoría","activo":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("BASICO_MARISCADOR"));
+        mvc.perform(delete("/api/buzos/BUZO-TEST-DEFAULT").headers(jefe()))
+                .andExpect(status().isNoContent());
     }
 
     @Test

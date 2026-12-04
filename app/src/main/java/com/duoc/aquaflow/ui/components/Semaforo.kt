@@ -28,13 +28,14 @@ import com.duoc.aquaflow.ui.theme.AquaVerdeEstado
 import com.duoc.aquaflow.ui.theme.SemaforoAmarillo
 import com.duoc.aquaflow.ui.theme.SemaforoRojo
 import com.duoc.aquaflow.ui.theme.SemaforoVerde
+import com.duoc.aquaflow.ui.theme.colorTema
 
 @Composable
 fun Etiqueta(texto: String, color: Color?) {
     val (fondo, contenido, icono) = when (color) {
-        SemaforoVerde -> Triple(Color(0xFFE7F8F1), AquaVerdeEstado, Icons.Default.CheckCircle)
-        SemaforoAmarillo -> Triple(Color(0xFFFFF3D6), AquaAmbarEstado, Icons.Default.Schedule)
-        SemaforoRojo -> Triple(Color(0xFFFFEBEE), AquaRojoEstado, Icons.Default.ErrorOutline)
+        SemaforoVerde -> Triple(colorTema(Color(0xFFE7F8F1), MaterialTheme.colorScheme.tertiaryContainer), colorTema(AquaVerdeEstado, MaterialTheme.colorScheme.onTertiaryContainer), Icons.Default.CheckCircle)
+        SemaforoAmarillo -> Triple(colorTema(Color(0xFFFFF3D6), Color(0xFF41331E)), colorTema(AquaAmbarEstado, Color(0xFFFFD49B)), Icons.Default.Schedule)
+        SemaforoRojo -> Triple(colorTema(Color(0xFFFFEBEE), MaterialTheme.colorScheme.errorContainer), colorTema(AquaRojoEstado, MaterialTheme.colorScheme.onErrorContainer), Icons.Default.ErrorOutline)
         else -> Triple(
             MaterialTheme.colorScheme.surfaceVariant,
             MaterialTheme.colorScheme.onSurfaceVariant,

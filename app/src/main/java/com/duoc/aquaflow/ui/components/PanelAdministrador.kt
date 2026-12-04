@@ -49,20 +49,23 @@ import com.duoc.aquaflow.domain.GrupoFaena
 import com.duoc.aquaflow.domain.ReglasDecision
 import com.duoc.aquaflow.domain.ReglasPanel
 import com.duoc.aquaflow.domain.ReglasSecciones
-import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.ResultadoFaena
+import com.duoc.aquaflow.ui.theme.coloresBotonPrincipal
 import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
 import com.duoc.aquaflow.ui.theme.AquaAzul
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
-import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaRojoEstado
-import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.ui.theme.AquaVerdeEstado
+import com.duoc.aquaflow.ui.theme.colorTema
+import com.duoc.aquaflow.ui.theme.AquaGrisSuave
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 
 private val AzulJefatura = AquaAzulAccion
-private val AzulNocheJefatura = AquaAzul
-private val TextoJefatura = Color(0xFF142233)
+private val AzulNocheJefatura: Color
+    @Composable get() = colorTema(AquaAzul, MaterialTheme.colorScheme.surfaceContainerHigh)
+private val TextoJefatura: Color
+    @Composable get() = colorTema(AquaAzul, MaterialTheme.colorScheme.onSurface)
 
 @Composable
 fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit) {
@@ -77,7 +80,7 @@ fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Estado de las faenas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = TextoJefatura)
-        Text("Selecciona una tarjeta para consultar y auditar sus faenas en terreno.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF4B5563))
+        Text("Selecciona una tarjeta para consultar y auditar sus faenas en terreno.", style = MaterialTheme.typography.bodyMedium, color = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant))
 
         val filas = listOf(listOf(GrupoFaena.ABIERTAS)) + GrupoFaena.entries.drop(1).chunked(2)
         filas.forEach { fila ->
@@ -109,14 +112,14 @@ fun PanelAdministrador(faenas: List<FaenaGuardada>, onVerFaena: (String) -> Unit
                     GrupoFaena.CERRADAS -> "Bitácora histórica de faenas finalizadas."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF4B5563)
+                color = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant)
             )
         }
 
         val visibles = grupos.getValue(seleccionado)
         if (visibles.isEmpty()) {
-            Surface(color = Color.White, shape = RoundedCornerShape(12.dp)) {
-                Text("No hay faenas en esta categoría.", Modifier.fillMaxWidth().padding(16.dp), color = AquaTextoSecundario)
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
+                Text("No hay faenas en esta categoría.", Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             visibles.forEach { faena ->
@@ -134,7 +137,7 @@ private fun TarjetaResumenGrupo(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val colorFondo = if (elegido) AzulNocheJefatura else Color.White
+    val colorFondo = if (elegido) AzulNocheJefatura else MaterialTheme.colorScheme.surface
     val colorTexto = if (elegido) Color.White else TextoJefatura
     val estilo = when (grupo) {
         GrupoFaena.ABIERTAS -> EstiloGrupo(
@@ -154,14 +157,14 @@ private fun TarjetaResumenGrupo(
             Color(0xFF3E5875), Color(0xFFE9EFF8)
         )
     }
-    val subColor = if (elegido) Color(0xFFD8E2EF) else Color(0xFF4B5563)
+    val subColor = if (elegido) Color(0xFFD8E2EF) else colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant)
 
     Card(
         modifier = modifier.semantics { selected = elegido }.clickable(onClick = onClick),
         shape = RoundedCornerShape(11.dp),
         colors = CardDefaults.cardColors(containerColor = colorFondo),
         elevation = CardDefaults.cardElevation(if (elegido) 1.dp else 0.dp),
-        border = if (!elegido) BorderStroke(1.dp, Color(0xFFE9EDF3)) else null
+        border = if (!elegido) BorderStroke(1.dp, colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.outlineVariant)) else null
     ) {
         Column(
             Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 11.dp, vertical = 10.dp),
@@ -241,14 +244,14 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
             )
         },
         shape = RoundedCornerShape(11.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, colorBorde.copy(alpha = 0.55f)),
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 13.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = AquaAzul, shape = RoundedCornerShape(4.dp)) {
+                        Surface(color = AzulNocheJefatura, shape = RoundedCornerShape(4.dp)) {
                             Text("FAENA #$codigo", Modifier.padding(horizontal = 5.dp, vertical = 3.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -259,22 +262,22 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
                 Text(centro, style = MaterialTheme.typography.bodyMedium, color = TextoJefatura)
                 Text(nombreTarea, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextoJefatura)
 
-                Surface(color = Color(0xFFEEF3FF), shape = RoundedCornerShape(6.dp)) {
+                Surface(color = colorTema(AquaGrisSuave, MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(6.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text("BUZO ESPECIALISTA", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4B5563))
+                                Text("BUZO ESPECIALISTA", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant))
                                 Text(apertura.buzoAsignado.ifBlank { "Buzo por asignar" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextoJefatura)
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("SUPERVISOR DE BUCEO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4B5563))
+                                Text("SUPERVISOR DE BUCEO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant))
                                 Text(apertura.supervisorACargo.ifBlank { "Supervisor por asignar" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextoJefatura)
                             }
                         }
                         salud?.let {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = AquaTextoSecundario, modifier = Modifier.size(16.dp))
-                                Text("SpO₂ ${it.saturacion}% • PA ${it.sistolica}/${it.diastolica}", color = AquaTextoSecundario, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                Text("SpO₂ ${it.saturacion}% • PA ${it.sistolica}/${it.diastolica}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -290,7 +293,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
                 }
 
                 if (fotos > 0 || resultado == ResultadoFaena.OBSERVADO) {
-                    Surface(color = Color(0xFFEAF1FF), shape = RoundedCornerShape(6.dp)) {
+                    Surface(color = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(6.dp)) {
                         Row(Modifier.fillMaxWidth().padding(7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Default.Checklist, contentDescription = null, tint = AzulJefatura, modifier = Modifier.size(15.dp))
                             Text(
@@ -311,7 +314,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
                         onClick = { onVerFaena(apertura.id) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(7.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AzulJefatura)
+                        colors = coloresBotonPrincipal()
                     ) {
                         Text("Revisar y Visar", fontWeight = FontWeight.Bold)
                     }
@@ -321,7 +324,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(7.dp),
                         border = BorderStroke(0.dp, Color.Transparent),
-                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFE6EEFF), contentColor = TextoJefatura)
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.primaryContainer), contentColor = TextoJefatura)
                     ) {
                         Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(5.dp))
@@ -335,7 +338,7 @@ private fun TarjetaFaenaJefatura(faena: FaenaGuardada, grupo: GrupoFaena, onVerF
 @Composable
 private fun ValorOperativo(titulo: String, valor: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text(titulo.uppercase(), fontSize = 12.sp, color = Color(0xFF42658C), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(titulo.uppercase(), fontSize = 12.sp, color = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant), fontWeight = FontWeight.Bold, maxLines = 1)
         Text(valor, fontSize = 12.sp, color = TextoJefatura, fontWeight = FontWeight.Bold)
     }
 }

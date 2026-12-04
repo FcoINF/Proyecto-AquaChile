@@ -148,8 +148,11 @@ class Expedientes {
         var fila = fila(id);
         exigir(fila.decision() != null && fila.decision().resultado() == Resultado.AUTORIZADA,
                 "La faena requiere autorización de jefatura.");
-        exigir(faenas.consultar(id, supervisor).cierre() == null, "La faena ya tiene un cierre.");
+        var apertura = faenas.consultar(id, supervisor);
+        exigir(apertura.cierre() == null, "La faena ya tiene un cierre.");
         if (fila.inicio() == null) {
+            bloquearBuzo(apertura.datos().buzoId());
+            faenas.validarLimiteDiario(id, apertura.datos(), 0);
             jdbc.sql("""
                     UPDATE expedientes SET iniciada_en = :fecha, iniciada_por = :supervisor, version = version + 1
                     WHERE id = :id
@@ -179,6 +182,8 @@ class Expedientes {
         if (fila.inicio() == null || fila.decision() == null || fila.decision().resultado() != Resultado.AUTORIZADA) {
             throw faenas.registrarBloqueo(id, "CIERRE", supervisor, "La faena debe estar autorizada y en ejecución.");
         }
+        bloquearBuzo(apertura.datos().buzoId());
+        faenas.validarLimiteDiario(id, apertura.datos(), cierre.duracionMinutos());
         long inicioEn = fila.inicio().registradaEn().toInstant().toEpochMilli();
         long hastaEn = Math.min(cierre.mediciones().cerradoEn(), ahora().toInstant().toEpochMilli());
         exigir(hastaEn > inicioEn,
@@ -372,6 +377,11 @@ class Expedientes {
 
     private static OffsetDateTime ahora() {
         return OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    private void bloquearBuzo(String buzoId) {
+        jdbc.sql("SELECT id FROM buzos WHERE id = :id FOR UPDATE")
+                .param("id", buzoId).query(String.class).optional();
     }
 
     private static void exigir(boolean condicion, String mensaje) {

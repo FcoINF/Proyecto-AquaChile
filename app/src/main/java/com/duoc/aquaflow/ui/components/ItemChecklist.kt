@@ -3,7 +3,6 @@ package com.duoc.aquaflow.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
@@ -26,12 +25,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duoc.aquaflow.model.EstadoEquipo
 import com.duoc.aquaflow.model.ItemEquipamiento
-import com.duoc.aquaflow.ui.theme.AquaAzulAccion
+import com.duoc.aquaflow.ui.theme.AmbarSeleccionOscuro
+import com.duoc.aquaflow.ui.theme.RojoSeleccionOscuro
+import com.duoc.aquaflow.ui.theme.VerdeSeleccionOscuro
+import com.duoc.aquaflow.ui.theme.colorTema
 
 @Composable
 fun ItemChecklist(
@@ -73,33 +75,17 @@ fun ItemChecklist(
         EstadoEquipo.CUMPLE -> Color(0xFF059669)
         EstadoEquipo.NO_CUMPLE -> Color(0xFFDC2626)
         EstadoEquipo.OBSERVADO -> Color(0xFFF59E0B)
-        EstadoEquipo.PENDIENTE -> Color(0xFFE2E8F0)
+        EstadoEquipo.PENDIENTE -> colorTema(Color(0xFFD1D5DB), MaterialTheme.colorScheme.outlineVariant)
     }
-    val estadoSuave = when (item.estado) {
-        EstadoEquipo.CUMPLE -> Color(0xFFF0FDF4)
-        EstadoEquipo.NO_CUMPLE -> Color(0xFFFEF2F2)
-        EstadoEquipo.OBSERVADO -> Color(0xFFFFFBEB)
-        EstadoEquipo.PENDIENTE -> Color.White
-    }
-    val iconoFondo = when (item.estado) {
-        EstadoEquipo.CUMPLE -> Color(0xFFD1FAE5)
-        EstadoEquipo.NO_CUMPLE -> Color(0xFFFEE2E2)
-        EstadoEquipo.OBSERVADO -> Color(0xFFFEF3C7)
-        EstadoEquipo.PENDIENTE -> Color(0xFFEBF3FC)
-    }
-    val iconoColor = when (item.estado) {
-        EstadoEquipo.CUMPLE -> Color(0xFF047857)
-        EstadoEquipo.NO_CUMPLE -> Color(0xFFB91C1C)
-        EstadoEquipo.OBSERVADO -> Color(0xFFB45309)
-        EstadoEquipo.PENDIENTE -> Color(0xFF2B527C)
-    }
-    val observacionBadge = badgeTexto.equals("OBSERVACIÓN", ignoreCase = true)
+    val fondoTarjeta = colorTema(Color(0xFFF3F4F6), MaterialTheme.colorScheme.surface)
+    val fondoEtiqueta = colorTema(Color(0xFFE5E7EB), MaterialTheme.colorScheme.surfaceVariant)
+    val textoSecundario = colorTema(Color(0xFF475569), MaterialTheme.colorScheme.onSurfaceVariant)
 
     Card(
         modifier = Modifier
             .testTag("equipo-${item.id}")
             .fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = estadoSuave),
+        colors = CardDefaults.cardColors(containerColor = fondoTarjeta),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, estadoColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -119,7 +105,7 @@ fun ItemChecklist(
                     modifier = Modifier
                         .size(36.dp)
                         .background(
-                            iconoFondo,
+                            fondoEtiqueta,
                             shape = RoundedCornerShape(10.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -127,7 +113,7 @@ fun ItemChecklist(
                     Icon(
                         imageVector = iconVector,
                         contentDescription = null,
-                        tint = iconoColor,
+                        tint = textoSecundario,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -144,7 +130,7 @@ fun ItemChecklist(
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
                             letterSpacing = 0.5.sp,
-                            color = AquaAzulAccion
+                            color = textoSecundario
                         )
                     )
 
@@ -155,7 +141,7 @@ fun ItemChecklist(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = Color(0xFF0F172A)
+                            color = colorTema(Color(0xFF0F172A), MaterialTheme.colorScheme.onSurface)
                         )
                     )
 
@@ -167,7 +153,7 @@ fun ItemChecklist(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
-                                color = Color(0xFF64748B)
+                                color = colorTema(Color(0xFF64748B), MaterialTheme.colorScheme.onSurfaceVariant)
                             )
                         )
                     }
@@ -178,7 +164,7 @@ fun ItemChecklist(
                     Box(
                         modifier = Modifier
                             .background(
-                                if (observacionBadge) Color(0xFFFEF3C7) else Color(0xFFEEF2F6),
+                                fondoEtiqueta,
                                 shape = RoundedCornerShape(6.dp)
                             )
                             .padding(horizontal = 6.dp, vertical = 3.dp)
@@ -188,7 +174,7 @@ fun ItemChecklist(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp,
-                                color = if (observacionBadge) Color(0xFFB45309) else Color(0xFF475569)
+                                color = textoSecundario
                             )
                         )
                     }
@@ -200,7 +186,7 @@ fun ItemChecklist(
             if (mostrarEstados) Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF1F5F9), shape = RoundedCornerShape(12.dp))
+                    .background(fondoEtiqueta, shape = RoundedCornerShape(12.dp))
                     .padding(4.dp)
             ) {
                 Row(
@@ -210,7 +196,7 @@ fun ItemChecklist(
                     EstadoSegmentedButton(
                         texto = "Cumple",
                         seleccionado = item.estado == EstadoEquipo.CUMPLE,
-                        colorActivo = Color(0xFF059669),
+                        colorActivo = colorTema(Color(0xFF059669), VerdeSeleccionOscuro),
                         icon = Icons.Default.CheckCircle,
                         modifier = Modifier.weight(1f)
                     ) { onEstadoCambiado(EstadoEquipo.CUMPLE) }
@@ -218,7 +204,7 @@ fun ItemChecklist(
                     EstadoSegmentedButton(
                         texto = "No Cumple",
                         seleccionado = item.estado == EstadoEquipo.NO_CUMPLE,
-                        colorActivo = Color(0xFFDC2626),
+                        colorActivo = colorTema(Color(0xFFDC2626), RojoSeleccionOscuro),
                         icon = Icons.Default.Cancel,
                         modifier = Modifier.weight(1f)
                     ) { onEstadoCambiado(EstadoEquipo.NO_CUMPLE) }
@@ -226,7 +212,7 @@ fun ItemChecklist(
                     EstadoSegmentedButton(
                         texto = "Observado",
                         seleccionado = item.estado == EstadoEquipo.OBSERVADO,
-                        colorActivo = Color(0xFFD97706),
+                        colorActivo = colorTema(Color(0xFFD97706), AmbarSeleccionOscuro),
                         icon = Icons.Default.Warning,
                         modifier = Modifier.weight(1f)
                     ) { onEstadoCambiado(EstadoEquipo.OBSERVADO) }
@@ -256,9 +242,9 @@ private fun BotonEvidenciaEquipo(
     val capturadas = (if (fotoTitular) 1 else 0) + (if (reserva != null && fotoReserva) 1 else 0)
     val completas = capturadas == total
     val color = when {
-        completas -> Color(0xFF047857)
-        capturadas == 0 -> Color(0xFFB91C1C)
-        else -> Color(0xFF92400E)
+        completas -> colorTema(Color(0xFF047857), MaterialTheme.colorScheme.tertiary)
+        capturadas == 0 -> colorTema(Color(0xFFB91C1C), MaterialTheme.colorScheme.error)
+        else -> colorTema(Color(0xFF92400E), Color(0xFFFFD49B))
     }
     val etiquetaTitular = titular.takeIf(String::isNotBlank)?.let { "Buzo técnico · $it" } ?: "Buzo técnico"
     val etiquetaReserva = reserva?.let { "Buzo de reserva · $it" }
@@ -324,30 +310,29 @@ fun EstadoSegmentedButton(
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(8.dp),
         color = if (seleccionado) colorActivo else Color.Transparent,
-        contentColor = if (seleccionado) Color.White else Color(0xFF334155)
+        contentColor = if (seleccionado) Color.White else colorTema(Color(0xFF334155), MaterialTheme.colorScheme.onSurface)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.Center,
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = if (seleccionado) Color.White else Color(0xFF475569)
+                tint = if (seleccionado) Color.White else colorTema(Color(0xFF475569), MaterialTheme.colorScheme.onSurfaceVariant)
             )
-            Spacer(modifier = Modifier.width(2.dp))
             Text(
                 text = texto,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 12.sp
                 ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                textAlign = TextAlign.Center
             )
         }
     }

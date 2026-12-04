@@ -1,5 +1,8 @@
 package com.duoc.aquaflow.navigation
 
+import com.duoc.aquaflow.BuildConfig
+import com.duoc.aquaflow.data.HistorialDemo
+
 import android.net.Uri
 import android.content.Context
 import com.duoc.aquaflow.model.Rol
@@ -99,7 +102,12 @@ object Ruta {
 }
 
 @Composable
-fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
+fun AquaFlowNavHost(
+    backendUrl: String = "",
+    authUrl: String = "",
+    modoOscuro: Boolean = false,
+    onModoOscuro: ((Boolean) -> Unit)? = null
+) {
     val nav = rememberNavController()
     val context = LocalContext.current.applicationContext
     val repository = remember(context) {
@@ -138,7 +146,8 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 FaenaViewModel(
                     borradores = repository,
                     registro = repository,
-                    persistenciaHabilitada = !MODO_DEMO_SIN_PERSISTENCIA
+                    persistenciaHabilitada = !MODO_DEMO_SIN_PERSISTENCIA,
+                    consultaAperturas = repository
                 )
             }
         }
@@ -201,9 +210,12 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
 
                 DashboardScreen(
                     usuario = actual,
+                    modoOscuro = modoOscuro,
+                    onModoOscuro = onModoOscuro,
                     pronostico = pronostico,
                     tabs = tabsPara(actual.rol),
                     faenas = state.faenas,
+                    faenaDemostracion = HistorialDemo.faenaInicio.takeIf { BuildConfig.DEBUG },
                     cargando = state.cargando,
                     error = state.error,
                     onReintentar = vm::reintentar,
@@ -275,19 +287,13 @@ fun AquaFlowNavHost(backendUrl: String = "", authUrl: String = "") {
                 val state by vm.state.collectAsState()
                 HistorialScreen(
                     state = state, tabs = tabsPara(actual.rol), onTab = ::irATab,
-                    nombreUsuario = actual.nombre, rol = actual.rol,
+                    rol = actual.rol,
                     onTexto = vm::onTexto, onCategoria = vm::onCategoria, onFecha = vm::onFecha,
                     onLimpiar = vm::limpiar, onReintentar = vm::reintentar,
                     onDetalle = { nav.navigate("historial/${Uri.encode(it)}") },
                     onCierresRecibidos = if (actual.rol == Rol.JEFE && servidor != null) {
                         { nav.navigate(Ruta.CIERRES_RECIBIDOS) }
-                    } else null,
-                    onSalir = {
-                        sesion.salir()
-                        nav.navigate(Ruta.LOGIN) {
-                            popUpTo(nav.graph.id) { inclusive = true }
-                        }
-                    }
+                    } else null
                 )
             }
         }

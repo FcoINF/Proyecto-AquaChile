@@ -59,12 +59,11 @@ import com.duoc.aquaflow.ui.components.PieAccionesFaena
 import com.duoc.aquaflow.ui.components.SemaforoAst
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
-import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.viewmodel.AstViewModel
 import kotlinx.coroutines.launch
+import com.duoc.aquaflow.ui.theme.colorTema
 
 private val AzulAst = AquaAzulAccion
-private val FondoAst = Color(0xFFF4F6FA)
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -101,7 +100,7 @@ fun AstScreen(
                 habilitada = !ocupado
             )
         },
-        containerColor = FondoAst,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             PieAccionesFaena {
                 AccionFaena(
@@ -144,13 +143,13 @@ fun AstScreen(
 
             Card(
                 modifier = Modifier.bringIntoViewRequester(focoTipologia),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(2.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("1. Antecedentes Generales", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFF172033))
-                    Text("Selecciona la tipología de la tarea", style = MaterialTheme.typography.bodySmall, color = AquaTextoSecundario, fontSize = 12.sp)
+                    Text("1. Antecedentes Generales", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colorTema(Color(0xFF172033), MaterialTheme.colorScheme.onSurface))
+                    Text("Selecciona la tipología de la tarea", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Spacer(Modifier.height(1.dp))
                     TIPOLOGIAS_AST.forEach { tipo ->
                         Row(
@@ -161,30 +160,30 @@ fun AstScreen(
                                 selected = ui.tipologia == tipo,
                                 onClick = { if (!ocupado) vm.elegirTipologia(tipo) },
                                 modifier = Modifier.padding(end = 2.dp),
-                                colors = RadioButtonDefaults.colors(selectedColor = AzulAst)
+                                colors = RadioButtonDefaults.colors()
                             )
-                            Text(tipo, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF172033), fontWeight = FontWeight.Medium)
+                            Text(tipo, style = MaterialTheme.typography.bodyMedium, color = colorTema(Color(0xFF172033), MaterialTheme.colorScheme.onSurface), fontWeight = FontWeight.Medium)
                         }
                     }
                 }
             }
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(2.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("2. Chequeo Inicial", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFF172033))
-                        Text("Verifica cada condición antes de continuar", style = MaterialTheme.typography.bodySmall, color = AquaTextoSecundario, fontSize = 12.sp)
+                        Text("2. Chequeo Inicial", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colorTema(Color(0xFF172033), MaterialTheme.colorScheme.onSurface))
+                        Text("Verifica cada condición antes de continuar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
                     PREGUNTAS_AST.forEachIndexed { indice, pregunta ->
                         val invalida = ui.error != null && ui.tipologia.isNotBlank() && indice == primeraPreguntaInvalida
                         val respuesta = ui.respuestas.getOrNull(indice) == true
                         Card(
                             modifier = Modifier.fillMaxWidth().bringIntoViewRequester(focosPreguntas[indice]).clickable(enabled = !ocupado) { vm.responder(indice, !respuesta) },
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F9FB)),
+                            colors = CardDefaults.cardColors(containerColor = colorTema(Color(0xFFF7F9FB), MaterialTheme.colorScheme.surfaceVariant)),
                             shape = RoundedCornerShape(9.dp),
                             border = BorderStroke(1.dp, if (invalida) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant),
                             elevation = CardDefaults.cardElevation(0.dp)
@@ -239,7 +238,7 @@ fun AstScreen(
 @Composable
 private fun ProgresoAst() {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp),
         shape = RoundedCornerShape(12.dp)
     ) {
@@ -249,10 +248,10 @@ private fun ProgresoAst() {
                     Text("4", color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
                 }
                 Text("FLUJO OPERATIVO DE FAENA", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("Paso 4 de 5", style = MaterialTheme.typography.labelMedium, color = AquaTextoSecundario)
+                Text("Paso 4 de 5", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LinearProgressIndicator(progress = { 0.8f }, modifier = Modifier.fillMaxWidth(), color = AzulAst, trackColor = Color(0xFFE5EAF0))
-            Text("4. FORMULARIO AST", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF172033), fontSize = 12.sp)
+            LinearProgressIndicator(progress = { 0.8f }, modifier = Modifier.fillMaxWidth(), trackColor = colorTema(Color(0xFFE5EAF0), MaterialTheme.colorScheme.surfaceVariant))
+            Text("4. FORMULARIO AST", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colorTema(Color(0xFF172033), MaterialTheme.colorScheme.onSurface), fontSize = 12.sp)
         }
     }
 }

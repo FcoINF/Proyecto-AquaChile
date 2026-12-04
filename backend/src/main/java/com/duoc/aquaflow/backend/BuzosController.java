@@ -25,8 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/buzos")
 @SecurityRequirement(name = "cuenta")
 class BuzosController {
-    public record Ficha(String id, String nombre, boolean activo) {}
-    public record Datos(@NotBlank @Size(max = 120) String nombre, @NotNull Boolean activo) {}
+    public record Ficha(String id, String nombre, boolean activo, CategoriaBuzo categoria) {}
+    public record Datos(@NotBlank @Size(max = 120) String nombre, @NotNull Boolean activo, CategoriaBuzo categoria) {}
 
     private final JdbcClient jdbc;
 
@@ -37,14 +37,21 @@ class BuzosController {
     @GetMapping
     @Operation(summary = "Listar fichas de buzos ficticios")
     List<Ficha> listar() {
-        return jdbc.sql("SELECT id, nombre, activo FROM buzos ORDER BY nombre, id").query(Ficha.class).list();
+        return jdbc.sql("SELECT id, nombre, activo, categoria FROM buzos ORDER BY nombre, id")
+                .query((rs, row) -> new Ficha(
+                        rs.getString("id"), rs.getString("nombre"), rs.getBoolean("activo"),
+                        CategoriaBuzo.valueOf(rs.getString("categoria"))
+                )).list();
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Consultar la ficha de un buzo")
     Ficha consultar(@PathVariable String id) {
-        return jdbc.sql("SELECT id, nombre, activo FROM buzos WHERE id = :id")
-                .param("id", id).query(Ficha.class).optional()
+        return jdbc.sql("SELECT id, nombre, activo, categoria FROM buzos WHERE id = :id")
+                .param("id", id).query((rs, row) -> new Ficha(
+                        rs.getString("id"), rs.getString("nombre"), rs.getBoolean("activo"),
+                        CategoriaBuzo.valueOf(rs.getString("categoria"))
+                )).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Buzo no encontrado."));
     }
 
@@ -52,9 +59,18 @@ class BuzosController {
     @Operation(summary = "Jefatura: crear, actualizar o desactivar una ficha")
     Ficha guardar(@PathVariable @Pattern(regexp = "[A-Za-z0-9_-]{1,80}") String id,
                   @Valid @RequestBody Datos datos) {
-        jdbc.sql("MERGE INTO buzos (id, nombre, activo) KEY(id) VALUES (:id, :nombre, :activo)")
-                .param("id", id).param("nombre", datos.nombre().strip()).param("activo", datos.activo()).update();
-        return new Ficha(id, datos.nombre().strip(), datos.activo());
+        var categoria = datos.categoria();
+        if (categoria == null) {
+            String existente = jdbc.sql("SELECT categoria FROM buzos WHERE id = :id")
+                    .param("id", id).query(String.class).optional().orElse(null);
+            categoria = existente == null
+                    ? CategoriaBuzo.BASICO_MARISCADOR
+                    : CategoriaBuzo.valueOf(existente);
+        }
+        jdbc.sql("MERGE INTO buzos (id, nombre, activo, categoria) KEY(id) VALUES (:id, :nombre, :activo, :categoria)")
+                .param("id", id).param("nombre", datos.nombre().strip()).param("activo", datos.activo())
+                .param("categoria", categoria.name()).update();
+        return new Ficha(id, datos.nombre().strip(), datos.activo(), categoria);
     }
 
     @DeleteMapping("/{id}")

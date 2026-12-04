@@ -1,5 +1,7 @@
 package com.duoc.aquaflow.ui.screens.historial
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -75,6 +77,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.duoc.aquaflow.ui.theme.colorTema
 
 /**
  * Detalle de una faena guardada, pensado para la consulta desde el historial.
@@ -224,11 +227,11 @@ fun DetalleFaenaScreen(
 
             item { FilaMetricas(faena) }
             item(key = "meteorologia") {
-                AquaSectionCard(
-                    title = "Meteorología marítima",
-                    subtitle = if (apertura.condicionesListas) "Open-Meteo · Terreno verificado" else "Open-Meteo · Verificación pendiente",
-                    icon = Icons.Filled.Waves,
-                    collapsible = true
+                SeccionDetalle(
+                    titulo = "Meteorología marítima",
+                    subtitulo = if (apertura.condicionesListas) "Open-Meteo · Terreno verificado" else "Open-Meteo · Verificación pendiente",
+                    icono = Icons.Filled.Waves,
+                    plegable = true
                 ) {
                     val guardada = apertura.meteorologia
                     val resultado = climaActual.resultado
@@ -432,7 +435,7 @@ private fun CabeceraFaena(faena: FaenaGuardada, remoto: com.duoc.aquaflow.data.r
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = AquaAzul)
+        colors = CardDefaults.cardColors(containerColor = colorTema(AquaAzul, MaterialTheme.colorScheme.surfaceContainerHigh))
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -679,7 +682,7 @@ private fun MetricaResumen(
             Icon(
                 icono,
                 contentDescription = null,
-                tint = AquaAzulAccion,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
             Text(
@@ -1148,28 +1151,35 @@ private fun SeccionDetalle(
     contenido: @Composable ColumnScope.() -> Unit
 ) {
     var expandida by rememberSaveable(titulo) { mutableStateOf(false) }
-    val cabecera = Modifier.fillMaxWidth()
+    val colores = MaterialTheme.colorScheme
+    val fondoCabecera by animateColorAsState(
+        if (plegable && expandida) colores.primaryContainer else colores.surface,
+        label = "Fondo de sección"
+    )
+    val giro by animateFloatAsState(if (expandida) 180f else 0f, label = "Flecha de sección")
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, if (plegable && expandida) colores.primary.copy(alpha = 0.35f) else colores.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        Column {
+            val interaccion = if (plegable) Modifier.toggleable(
+                value = expandida,
+                role = Role.Button,
+                onValueChange = { expandida = it }
+            ) else Modifier
             Row(
-                modifier = if (plegable) cabecera.heightIn(min = 48.dp).toggleable(
-                    value = expandida,
-                    role = Role.Button,
-                    onValueChange = { expandida = it }
-                ) else cabecera,
+                modifier = Modifier.fillMaxWidth().background(fondoCabecera).then(interaccion)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
+                Surface(
+                    color = if (plegable && expandida) colores.surface else colores.primaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
                     Icon(
                         icono,
                         contentDescription = null,
@@ -1192,14 +1202,29 @@ private fun SeccionDetalle(
                     }
                 }
                 if (plegable) {
-                    Icon(
-                        Icons.Filled.ExpandMore,
-                        contentDescription = if (expandida) "Contraer $titulo" else "Expandir $titulo",
-                        modifier = Modifier.rotate(if (expandida) 180f else 0f)
-                    )
+                    Surface(
+                        color = if (expandida) colores.primary else colores.secondaryContainer,
+                        contentColor = if (expandida) colores.onPrimary else colores.primary,
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            Icons.Filled.ExpandMore,
+                            contentDescription = if (expandida) "Contraer $titulo" else "Expandir $titulo",
+                            modifier = Modifier.padding(7.dp).size(20.dp).rotate(giro)
+                        )
+                    }
                 }
             }
-            if (!plegable || expandida) contenido()
+            if (!plegable || expandida) {
+                if (plegable) HorizontalDivider(color = colores.outlineVariant)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = 18.dp, end = 18.dp, top = if (plegable) 16.dp else 0.dp, bottom = 18.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    content = contenido
+                )
+            }
         }
     }
 }
@@ -1228,7 +1253,7 @@ private fun DatoSalud(
             Text(
                 valor,
                 style = MaterialTheme.typography.titleLarge,
-                color = AquaAzul,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1261,7 +1286,7 @@ private fun DatoCompacto(etiqueta: String, valor: String, modifier: Modifier = M
                 valor,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = AquaAzul
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }

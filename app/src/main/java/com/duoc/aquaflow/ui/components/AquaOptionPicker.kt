@@ -32,11 +32,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.duoc.aquaflow.ui.theme.FondoModal
+
+data class AquaPickerOption(
+    val id: String,
+    val title: String,
+    val detail: String? = null,
+    val enabled: Boolean = true
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +58,30 @@ fun AquaOptionPicker(
     modifier: Modifier = Modifier,
     label: String? = null,
     onSelected: (String) -> Unit
+) {
+    AquaOptionPickerEnriquecido(
+        title = title,
+        value = value,
+        options = options.map { AquaPickerOption(id = it, title = it) },
+        placeholder = placeholder,
+        enabled = enabled,
+        modifier = modifier,
+        label = label,
+        onSelected = { onSelected(it.title) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AquaOptionPickerEnriquecido(
+    title: String,
+    value: String,
+    options: List<AquaPickerOption>,
+    placeholder: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    onSelected: (AquaPickerOption) -> Unit
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -87,6 +120,7 @@ fun AquaOptionPicker(
             onDismissRequest = { open = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.surface,
+            scrimColor = FondoModal,
             contentColor = colors.onSurface,
             tonalElevation = 0.dp
         ) {
@@ -110,20 +144,31 @@ fun AquaOptionPicker(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     options.forEach { option ->
-                        val selected = option == value
+                        val selected = option.title == value
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
                                 .background(if (selected) colors.primaryContainer else colors.background)
-                                .selectable(selected = selected, role = Role.RadioButton, onClick = {
-                                    open = false
-                                    onSelected(option)
-                                })
+                                .alpha(if (option.enabled) 1f else 0.48f)
+                                .selectable(
+                                    selected = selected,
+                                    enabled = option.enabled,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        open = false
+                                        onSelected(option)
+                                    }
+                                )
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(selected = selected, onClick = null)
-                            Text(option, style = MaterialTheme.typography.bodyLarge)
+                            RadioButton(selected = selected, onClick = null, enabled = option.enabled)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(option.title, style = MaterialTheme.typography.bodyLarge)
+                                option.detail?.let {
+                                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                 }

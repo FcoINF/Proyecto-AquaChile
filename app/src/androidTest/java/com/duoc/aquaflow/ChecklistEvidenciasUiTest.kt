@@ -90,7 +90,7 @@ class ChecklistEvidenciasUiTest {
             compose.onNode(hasContentDescription("Foto de Buzo de reserva · Bravo") and enDialogo).performClick()
             compose.onNodeWithText("Maleta · Buzo de reserva · Bravo").assertExists()
             compose.onNodeWithContentDescription("Cerrar imagen").performClick()
-            compose.onNodeWithText("Cerrar").performClick()
+            compose.onNodeWithContentDescription("Cerrar evidencias").performClick()
         } finally {
             bitmap.recycle()
             EvidenciasFotos.descartar(context, captura)

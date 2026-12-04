@@ -1,6 +1,19 @@
 # AquaFlow
 
-AquaFlow es una aplicación Android para registrar y revisar faenas de buceo de AquaChile. Digitaliza el prechequeo, las evidencias y la bitácora de inmersión. El supervisor prepara y ejecuta la faena. Jefatura revisa el expediente y registra la autorización o el rechazo.
+AquaFlow permite registrar y revisar faenas de buceo de AquaChile desde Android o la web. Digitaliza el prechequeo, las evidencias y la bitácora de inmersión. El supervisor prepara y ejecuta la faena. Jefatura revisa el expediente y registra la autorización o el rechazo.
+
+## AquaFlow web en Vercel
+
+La página principal usa las cuentas de Spring Boot. Supervisor y Jefatura comparten el mismo repositorio de expedientes. El servidor valida el acceso, la versión del expediente y las transiciones de autorización, inicio y cierre. Las credenciales del navegador se mantienen en memoria durante la sesión.
+
+1. Aloja el backend de `backend/` en un servicio Java con HTTPS y un volumen persistente. Configura `AQUAFLOW_SUPERVISOR_PIN`, `AQUAFLOW_JEFE_PIN` y `SPRING_DATASOURCE_URL` hacia el archivo H2 del volumen. Si el servicio enruta al contenedor por red, configura `SERVER_ADDRESS=0.0.0.0` y su puerto.
+2. Importa el repositorio en Vercel desde su raíz. `vercel.json` sirve la interfaz de `web/` y Vercel ejecuta el intermediario en `api/aquaflow.mjs`.
+3. Configura `AQUAFLOW_API_URL` con el origen HTTPS del backend, sin el sufijo `/api`. Despliega la web y abre la URL en Chrome para Android o Safari para iPhone. La conexión HTTPS permite solicitar cámara y ubicación.
+4. Si una instalación Android debe ver los mismos expedientes, usa la variante Android configurada con `aquaflowApiUrl` hacia el mismo backend Spring Boot. La variante Android que usa Cloudflare para el ingreso guarda sus expedientes en el teléfono.
+
+`/demo.html` sigue disponible para presentar datos ficticios sin configurar la API. Esa demo usa almacenamiento local propio. Para trabajo conectado, la página principal incluye apertura validada, checklist, encuestas de salud, AST, tareas, evidencias, decisión, inicio, cierre, historial y fichas básicas de buzos. Imprimir o guardar como PDF usa el diálogo del navegador.
+
+La web conectada requiere acceso al servidor. El almacenamiento sin conexión de Room, la comparación de fotos del APK y su generador PDF nativo son funciones específicas de Android que todavía requieren un equivalente web para lograr paridad completa.
 
 ## Flujo operativo
 
@@ -15,7 +28,7 @@ AquaFlow es una aplicación Android para registrar y revisar faenas de buceo de 
 
 ## Guardado y modos de acceso
 
-Room usa el esquema **12** y conserva los borradores, las encuestas y las referencias a los archivos de evidencia del dispositivo. Las migraciones cubren las versiones 1 a 12. Las secciones distinguen entre borrador, completa y sin registrar. Desde el listado de borradores se puede continuar o eliminar una faena.
+Room usa el esquema **13** y conserva los borradores, las encuestas y las referencias a los archivos de evidencia del dispositivo. Las migraciones cubren las versiones 1 a 13. Las secciones distinguen entre borrador, completa y sin registrar. Desde el listado de borradores se puede continuar o eliminar una faena.
 
 | Modo | Autenticación | Datos de la faena |
 | --- | --- | --- |
@@ -33,10 +46,9 @@ La app usa Kotlin, Jetpack Compose, Material Design 3, ViewModel, StateFlow, Roo
 
 | Elemento | Valor |
 | --- | --- |
-| Color principal | Azul `#0755B8` |
-| Color secundario | Azul oscuro `#263A47` |
-| Fondo | Gris claro `#F4F7FA` |
-| Tarjetas | Blanco `#FFFFFF` |
+| Color de acción (claro / oscuro) | Azul `#355982` / `#466B92` |
+| Fondo (claro / oscuro) | `#F3F8FD` / `#15181D` |
+| Tarjetas (claro / oscuro) | `#FFFFFF` / `#21242D` |
 | Tipografía | Inter Regular e Inter Bold |
 
 ## Compilar e instalar

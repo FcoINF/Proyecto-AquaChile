@@ -3,13 +3,48 @@ package com.duoc.aquaflow.data
 import com.duoc.aquaflow.model.EncuestaSalud
 import com.duoc.aquaflow.model.EstadoFaena
 import com.duoc.aquaflow.model.HistorialItem
+import com.duoc.aquaflow.model.FaenaGuardada
+import com.duoc.aquaflow.model.MedicionesInmersion
 import com.duoc.aquaflow.model.NivelSalud
+import com.duoc.aquaflow.model.OrigenMedicion
+import com.duoc.aquaflow.model.PreChequeo
+import com.duoc.aquaflow.model.RegistroCierre
+import com.duoc.aquaflow.model.ResumenFaena
 
 /**
  * Datos de referencia conservados del prototipo.
  * El historial de la aplicación consulta Room y no utiliza esta lista.
  */
 object HistorialDemo {
+    val faenaInicio = FaenaGuardada(
+        resumen = ResumenFaena(
+            apertura = PreChequeo(
+                id = "DEMO-001",
+                centroCultivo = "Centro Demo Nébula",
+                fecha = "02/12/2026",
+                hora = "09:10",
+                buzoAsignado = "Buzo Demo Alfa",
+                supervisorACargo = "Supervisor Demo"
+            ),
+            checklist = null,
+            ast = null,
+            encuesta = null
+        ),
+        cierre = RegistroCierre(
+            duracionMinutos = 36,
+            observaciones = "Inspección visual de la red en la jaula 04. Revisión de salida registrada.",
+            revisionSalida = true,
+            cerradoPor = "Supervisor Demo",
+            mediciones = MedicionesInmersion(
+                tiempoFondoMinutos = 32,
+                profundidadMaximaMetros = 12.5,
+                descensoMaximo = 8.0,
+                ascensoMaximo = 6.0,
+                origen = OrigenMedicion.MANUAL
+            )
+        )
+    )
+
     val faenas = listOf(
         HistorialItem(
             id = "1",

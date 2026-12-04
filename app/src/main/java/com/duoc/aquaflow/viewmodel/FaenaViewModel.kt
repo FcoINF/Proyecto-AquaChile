@@ -3,19 +3,25 @@ package com.duoc.aquaflow.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duoc.aquaflow.data.repository.BorradoresApertura
+import com.duoc.aquaflow.data.repository.ConsultaAperturas
 import com.duoc.aquaflow.data.repository.RegistroFaena
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.duoc.aquaflow.domain.Reglas
+import com.duoc.aquaflow.model.BuzoEjemplo
+import com.duoc.aquaflow.model.BuzosEjemplo
 import com.duoc.aquaflow.model.EstadoSeccion
 import com.duoc.aquaflow.model.ChecklistFaena
 import com.duoc.aquaflow.model.CondicionesMaritimas
 import com.duoc.aquaflow.model.EncuestaSalud
+import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.model.FormularioAst
 import com.duoc.aquaflow.model.PreChequeo
 import com.duoc.aquaflow.model.RegistroDecision
 import com.duoc.aquaflow.model.Rol
 import com.duoc.aquaflow.model.Usuario
+import com.duoc.aquaflow.model.calcularEstadoDiarioBuzo
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,6 +29,11 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 
 data class FaenaUiState(
@@ -38,6 +49,9 @@ data class FaenaUiState(
     val mensaje: String? = null,
     val revisionFormularios: Int = 0,
     val imcTexto: String? = null,
+    val faenasRegistradas: List<FaenaGuardada> = emptyList(),
+    val faenasCargando: Boolean = false,
+    val faenasError: String? = null
 )
 
 // Borrador compartido por las pantallas del grafo "faena".
@@ -46,13 +60,19 @@ class FaenaViewModel(
     private val borradores: BorradoresApertura,
     private val registro: RegistroFaena? = null,
     private val persistenciaHabilitada: Boolean = true,
-    private val confirmarEnServidor: (suspend (PreChequeo) -> Unit)? = null
+    private val confirmarEnServidor: (suspend (PreChequeo) -> Unit)? = null,
+    private val consultaAperturas: ConsultaAperturas? = null
 ) : ViewModel() {
     private val _ui = MutableStateFlow(FaenaUiState())
     val ui: StateFlow<FaenaUiState> = _ui.asStateFlow()
+    private var usuarioActual: Usuario? = null
+    private var usuarioObservado: Usuario? = null
+    private var observacionFaenas: Job? = null
 
     fun iniciar(usuario: Usuario, aperturaId: String? = null) {
         if (usuario.rol != Rol.SUPERVISOR) return
+        usuarioActual = usuario
+        observarFaenas(usuario)
         if (aperturaId != null) {
             if (_ui.value.apertura.id != aperturaId) cargarFaena(aperturaId)
             return
@@ -73,9 +93,44 @@ class FaenaViewModel(
                 testEsfuerzoVigente = null,
                 vigenciaTestEsfuerzo = "",
                 buzoEmergenciaDisponible = null
-            )
+            ),
+            faenasRegistradas = _ui.value.faenasRegistradas,
+            faenasCargando = _ui.value.faenasCargando,
+            faenasError = _ui.value.faenasError
         )
     }
+
+    private fun observarFaenas(usuario: Usuario) {
+        val consulta = consultaAperturas ?: return
+        if (usuarioObservado == usuario) return
+        usuarioObservado = usuario
+        observacionFaenas?.cancel()
+        _ui.update {
+            it.copy(faenasRegistradas = emptyList(), faenasCargando = true, faenasError = null)
+        }
+        observacionFaenas = viewModelScope.launch {
+            flow { emitAll(consulta.observarFaenas(usuario)) }
+                .catch { error ->
+                    _ui.update {
+                        it.copy(
+                            faenasCargando = false,
+                            faenasError = "No se pudo consultar el historial diario de inmersiones: ${error.localizedMessage.orEmpty()}"
+                        )
+                    }
+                }
+                .collect { faenas ->
+                    _ui.update {
+                        it.copy(faenasRegistradas = faenas, faenasCargando = false, faenasError = null)
+                    }
+                }
+        }
+    }
+
+    private fun conservarDatosDiarios(nuevo: FaenaUiState) = nuevo.copy(
+        faenasRegistradas = _ui.value.faenasRegistradas,
+        faenasCargando = _ui.value.faenasCargando,
+        faenasError = _ui.value.faenasError
+    )
 
     fun cargarFaena(id: String) {
         if (_ui.value.ocupado) return
@@ -86,7 +141,7 @@ class FaenaViewModel(
                 _ui.value = if (guardada == null) {
                     _ui.value.copy(ocupado = false, error = "No se encontró el borrador.")
                 } else {
-                    FaenaUiState(
+                    conservarDatosDiarios(FaenaUiState(
                         apertura = guardada.resumen.apertura,
                         aperturaConfirmada = Reglas.errorApertura(guardada.resumen.apertura) == null,
                         checklist = guardada.resumen.checklist,
@@ -94,7 +149,7 @@ class FaenaViewModel(
                         encuesta = guardada.resumen.encuesta,
                         decision = guardada.decision,
                         mensaje = "Borrador cargado para editar."
-                    )
+                    ))
                 }
             } catch (e: Exception) {
                 _ui.update { it.copy(ocupado = false, error = "Error al cargar borrador: ${e.localizedMessage}") }
@@ -192,22 +247,28 @@ class FaenaViewModel(
             Reglas.bloqueoTestEsfuerzo(_ui.value.apertura)?.let { registrarBloqueo("Confirmar apertura", it) }
             return
         }
-        if (!persistenciaHabilitada) {
-            _ui.update {
-                it.copy(
-                    ocupado = false,
-                    error = null,
-                    mensaje = "Modo demo: los datos se mantienen durante esta sesión."
-                )
-            }
-            alGuardar()
-            return
-        }
         _ui.update { it.copy(ocupado = true, error = null, mensaje = null) }
         viewModelScope.launch {
             var guardadaLocalmente = false
             try {
                 val confirmacion = _ui.value.apertura
+                if (continuar) {
+                    val errorLimite = validarLimiteDiario(confirmacion)
+                    if (errorLimite != null) {
+                        _ui.update { it.copy(error = errorLimite) }
+                        return@launch
+                    }
+                }
+                if (!persistenciaHabilitada) {
+                    _ui.update {
+                        it.copy(
+                            error = null,
+                            mensaje = "Modo demo: los datos se mantienen durante esta sesión."
+                        )
+                    }
+                    alGuardar()
+                    return@launch
+                }
                 borradores.guardar(confirmacion)
                 guardadaLocalmente = true
                 val remota = confirmarEnServidor?.takeIf { continuar }
@@ -229,6 +290,32 @@ class FaenaViewModel(
             } finally {
                 _ui.update { it.copy(ocupado = false) }
             }
+        }
+    }
+
+    private suspend fun validarLimiteDiario(apertura: PreChequeo): String? {
+        if (apertura.buzoId.isBlank() || apertura.buzoId == "LEGACY-BUZO") return null
+        val faenas = consultaAperturas?.let { consulta ->
+            val usuario = usuarioActual
+                ?: throw IllegalStateException("No se pudo validar el límite diario sin una sesión activa.")
+            consulta.observarFaenas(usuario).first().also { actualizadas ->
+                _ui.update {
+                    it.copy(faenasRegistradas = actualizadas, faenasCargando = false, faenasError = null)
+                }
+            }
+        } ?: _ui.value.faenasRegistradas
+        val buzo = BuzosEjemplo.todos.firstOrNull { it.id == apertura.buzoId }
+            ?: BuzoEjemplo(apertura.buzoId, apertura.buzoAsignado, apertura.categoria)
+        val estado = calcularEstadoDiarioBuzo(
+            buzo = buzo,
+            fecha = apertura.fecha,
+            faenas = faenas,
+            aperturaActualId = apertura.id
+        )
+        return if (estado.bloqueado) {
+            "Este buzo ya alcanzó el límite diario para el día ${apertura.fecha}: ${estado.motivoBloqueo}. No puede realizar más inmersiones según su categoría."
+        } else {
+            null
         }
     }
 
@@ -256,7 +343,7 @@ class FaenaViewModel(
                         hora = horaActual,
                         supervisorACargo = actual.apertura.supervisorACargo
                     )
-                    FaenaUiState(
+                    conservarDatosDiarios(FaenaUiState(
                         apertura = aperturaReutilizada,
                         checklist = guardada.resumen.checklist,
                         ast = guardada.resumen.ast,
@@ -266,7 +353,7 @@ class FaenaViewModel(
                         imcTexto = aperturaReutilizada.imcBuzo.takeIf { it > 0 }?.toString(),
                         revisionFormularios = actual.revisionFormularios + 1,
                         mensaje = "Datos de la última apertura cargados. Puedes editarlos y continuar."
-                    )
+                    ))
                 }
             } catch (e: CancellationException) {
                 throw e
