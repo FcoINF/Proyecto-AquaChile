@@ -5,7 +5,6 @@ import com.duoc.aquaflow.ui.components.AccionFaena
 import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.PieAccionesFaena
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
-import com.duoc.aquaflow.ui.theme.AquaGrisSuave
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,7 +24,6 @@ import com.duoc.aquaflow.ui.components.CircularCheckbox
 import com.duoc.aquaflow.viewmodel.TareasViewModel
 
 private val AzulTareas = AquaAzulAccion
-private val FondoTareas = AquaGrisSuave
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,7 +43,7 @@ fun TareasScreen(
     var mostrarErrores by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = FondoTareas,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             BarraFaena(
                 titulo = "Checklist de tareas",
@@ -91,7 +89,7 @@ fun TareasScreen(
                 val faltaDescripcion = tarea.descripcion.isBlank()
                 val puedeVerificar = !faltanRiesgos && !faltaDescripcion
                 val etiquetaVerificacion = "Verifiqué la preparación y entiendo los riesgos"
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = tarea.descripcion,
@@ -156,7 +154,7 @@ fun TareasScreen(
 
 @Composable
 private fun ProgresoTareas() {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = AzulTareas, shape = CircleShape) {
@@ -166,7 +164,7 @@ private fun ProgresoTareas() {
                 Text("FLUJO OPERATIVO DE FAENA", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                 Text("Paso 5 de 5", style = MaterialTheme.typography.labelMedium)
             }
-            LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth(), color = AzulTareas)
+            LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceVariant)
             Text("5. TAREAS DE LA FAENA", style = MaterialTheme.typography.labelLarge)
         }
     }

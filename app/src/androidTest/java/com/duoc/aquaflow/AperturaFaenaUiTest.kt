@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -136,8 +137,8 @@ class AperturaFaenaUiTest {
         compose.onNodeWithText("Turno de Marea").performScrollTo().fetchSemanticsNode()
         compose.onNodeWithText("Mañana (08:30 - 14:30)").performScrollTo().fetchSemanticsNode()
         compose.onAllNodes(hasText("Mañana (08:30 - 14:30)") and hasClickAction()).assertCountEquals(0)
-        compose.onNodeWithText("Buzo Técnico Asignado").performScrollTo().fetchSemanticsNode()
-        compose.onNodeWithText("Buzo Demo Alfa").performScrollTo().fetchSemanticsNode()
+        compose.onNodeWithText("Buzo técnico asignado").performScrollTo().fetchSemanticsNode()
+        compose.onNode(hasTestTag("buzo-selector") and hasText("Buzo Demo Alfa")).performScrollTo().fetchSemanticsNode()
         compose.onAllNodesWithText("Supervisor de la sesión", substring = true)
             .assertCountEquals(0)
     }

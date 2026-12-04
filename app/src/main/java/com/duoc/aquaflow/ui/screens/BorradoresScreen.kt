@@ -41,7 +41,6 @@ import com.duoc.aquaflow.model.FaenaGuardada
 import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.EmptyState
-import com.duoc.aquaflow.ui.theme.AquaAzul
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -129,12 +128,10 @@ fun BorradoresScreen(
                     }
                 }
                 borradores.isEmpty() -> item {
-                    AquaSectionCard(title = "Sin borradores pendientes") {
-                        EmptyState(
-                            titulo = "Todo al día",
-                            texto = "Las faenas que guardes para continuar aparecerán aquí."
-                        )
-                    }
+                    EmptyState(
+                        titulo = "Sin borradores pendientes",
+                        texto = "Las faenas que guardes para continuar aparecerán aquí."
+                    )
                 }
                 else -> items(borradores, key = { it.resumen.apertura.id }) { faena ->
                     val apertura = faena.resumen.apertura
@@ -158,7 +155,7 @@ fun BorradoresScreen(
                                     Text(
                                         apertura.centroCultivo.ifBlank { "Centro por completar" },
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = AquaAzul
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         "Código · ${apertura.id.take(8).uppercase()}",

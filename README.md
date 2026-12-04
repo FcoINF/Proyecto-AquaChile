@@ -1,5 +1,18 @@
 # AquaFlow - Control de Pre-Chequeo para Faenas de Buceo
 
+## AquaFlow web en Vercel
+
+La página principal usa las cuentas de Spring Boot. Supervisor y Jefatura comparten el mismo repositorio de expedientes. El servidor valida el acceso, la versión del expediente y las transiciones de autorización, inicio y cierre. Las credenciales del navegador se mantienen en memoria durante la sesión.
+
+1. Aloja el backend de `backend/` en un servicio Java con HTTPS y un volumen persistente. Configura `AQUAFLOW_SUPERVISOR_PIN`, `AQUAFLOW_JEFE_PIN` y `SPRING_DATASOURCE_URL` hacia el archivo H2 del volumen. Si el servicio enruta al contenedor por red, configura `SERVER_ADDRESS=0.0.0.0` y su puerto.
+2. Importa el repositorio en Vercel desde su raíz. `vercel.json` sirve la interfaz de `web/` y Vercel ejecuta el intermediario en `api/aquaflow.mjs`.
+3. Configura `AQUAFLOW_API_URL` con el origen HTTPS del backend, sin el sufijo `/api`. Despliega la web y abre la URL en Chrome para Android o Safari para iPhone. La conexión HTTPS permite solicitar cámara y ubicación.
+4. Si una instalación Android debe ver los mismos expedientes, usa la variante Android configurada con `aquaflowApiUrl` hacia el mismo backend Spring Boot. La variante Android que usa Cloudflare para el ingreso guarda sus expedientes en el teléfono.
+
+`/demo.html` sigue disponible para presentar datos ficticios sin configurar la API. Esa demo usa almacenamiento local propio. Para trabajo conectado, la página principal incluye apertura validada, checklist, encuestas de salud, AST, tareas, evidencias, decisión, inicio, cierre, historial y fichas básicas de buzos. Imprimir o guardar como PDF usa el diálogo del navegador.
+
+La web conectada requiere acceso al servidor. El almacenamiento sin conexión de Room, la comparación de fotos del APK y su generador PDF nativo son funciones específicas de Android que todavía requieren un equivalente web para lograr paridad completa.
+
 ## Descripción del Proyecto
 
 AquaFlow es una aplicación móvil Android diseñada para la empresa AquaChile, cuyo objetivo es digitalizar el flujo de las faenas de buceo, permitiendo iniciar y verificar de forma rápida los requerimientos técnicos y de seguridad en terreno.

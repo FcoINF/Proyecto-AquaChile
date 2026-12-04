@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15181d">
+  <meta name="description" content="Demostración web del panel y la bitácora de AquaFlow.">
+  <title>AquaFlow · Panel operativo</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#inicio" aria-label="AquaFlow, inicio">
+        <img src="logo-aquachile.png" alt="AquaChile" width="126" height="41">
+        <span>AquaFlow</span>
+      </a>
+      <nav aria-label="Navegación principal">
+        <a href="#inicio">Inicio</a>
+        <a href="#historial">Historial</a>
+        <a href="#borradores">Borradores</a>
+      </nav>
+      <button type="button" id="theme" class="secondary">Modo claro</button>
+    </div>
+  </header>
+  <main class="shell" id="app"></main>
+  <p id="notice" class="notice" role="status" aria-live="polite"></p>
+  <footer class="shell footer">AquaFlow · Demostración web con almacenamiento local</footer>
+  <noscript>Activa JavaScript para usar AquaFlow.</noscript>
+</body>
+</html>

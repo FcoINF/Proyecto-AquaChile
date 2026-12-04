@@ -77,6 +77,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.duoc.aquaflow.ui.theme.colorTema
 
 /**
  * Detalle de una faena guardada, pensado para la consulta desde el historial.
@@ -434,7 +435,7 @@ private fun CabeceraFaena(faena: FaenaGuardada, remoto: com.duoc.aquaflow.data.r
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = AquaAzul)
+        colors = CardDefaults.cardColors(containerColor = colorTema(AquaAzul, MaterialTheme.colorScheme.surfaceContainerHigh))
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -681,7 +682,7 @@ private fun MetricaResumen(
             Icon(
                 icono,
                 contentDescription = null,
-                tint = AquaAzulAccion,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
             Text(
@@ -1252,7 +1253,7 @@ private fun DatoSalud(
             Text(
                 valor,
                 style = MaterialTheme.typography.titleLarge,
-                color = AquaAzul,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1285,7 +1286,7 @@ private fun DatoCompacto(etiqueta: String, valor: String, modifier: Modifier = M
                 valor,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = AquaAzul
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }

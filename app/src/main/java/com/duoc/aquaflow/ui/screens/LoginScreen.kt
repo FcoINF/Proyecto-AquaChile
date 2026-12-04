@@ -1,6 +1,5 @@
 package com.duoc.aquaflow.ui.screens
 
-import android.app.Activity
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,7 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +48,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -66,7 +63,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -75,6 +71,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.duoc.aquaflow.BuildConfig
 import com.duoc.aquaflow.R
 import com.duoc.aquaflow.model.Rol
+import com.duoc.aquaflow.ui.theme.AzulAccionOscura
 import com.duoc.aquaflow.ui.theme.AquaAzul
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
@@ -85,6 +82,9 @@ import com.duoc.aquaflow.viewmodel.SesionViewModel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.duoc.aquaflow.ui.theme.colorTema
+import com.duoc.aquaflow.ui.theme.AquaAzulSeparador
+import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 
 private const val PREFS_LOGIN = "aquaflow_login"
 private val PREF_RECORDAR = booleanPreferencesKey("recordar")
@@ -94,20 +94,34 @@ private val Context.preferenciasIngreso by preferencesDataStore(
     produceMigrations = { listOf(SharedPreferencesMigration(it, PREFS_LOGIN, setOf("recordar", "usuario"))) }
 )
 
-private val FondoLogin = AquaGrisSuave
-private val AzulAccion = AquaAzulAccion
-private val AzulTile = Color(0xFF90BDF9)
-private val AzulTileSuave = Color(0xFFE5EEFF)
-private val TextoPrincipal = Color(0xFF0A0F17)
-private val TextoSecundario = Color(0xFF6B7280)
-private val TextoEtiqueta = Color(0xFF334155)
-private val IconoGris = AquaTextoSecundario
-private val BordeCampo = Color(0xFFE2E8F0)
-private val FondoCampo = Color(0xFFF8FAFC)
-private val BordeTarjeta = Color(0xFFEEF2F7)
-private val BordeDivisor = Color(0xFFE2E6EE)
-private val PuntoGris = Color(0xFFC9CFD8)
-private val RojoError = Color(0xFFB3261E)
+private val FondoLogin: Color
+    @Composable get() = colorTema(AquaGrisSuave, MaterialTheme.colorScheme.background)
+private val AzulAccion: Color
+    @Composable get() = colorTema(AquaAzulAccion, AzulAccionOscura)
+private val AzulTile: Color
+    @Composable get() = colorTema(AquaAzulSeparador, MaterialTheme.colorScheme.primaryContainer)
+private val AzulTileSuave: Color
+    @Composable get() = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.secondaryContainer)
+private val TextoPrincipal: Color
+    @Composable get() = colorTema(AquaAzul, MaterialTheme.colorScheme.onSurface)
+private val TextoSecundario: Color
+    @Composable get() = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurfaceVariant)
+private val TextoEtiqueta: Color
+    @Composable get() = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onSurface)
+private val IconoGris: Color
+    @Composable get() = colorTema(AquaTextoSecundario, MaterialTheme.colorScheme.onSurfaceVariant)
+private val BordeCampo: Color
+    @Composable get() = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.outline)
+private val FondoCampo: Color
+    @Composable get() = colorTema(AquaGrisSuave, MaterialTheme.colorScheme.surfaceVariant)
+private val BordeTarjeta: Color
+    @Composable get() = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.outlineVariant)
+private val BordeDivisor: Color
+    @Composable get() = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.outlineVariant)
+private val PuntoGris: Color
+    @Composable get() = colorTema(AquaAzulSeparador, MaterialTheme.colorScheme.outline)
+private val RojoError: Color
+    @Composable get() = colorTema(Color(0xFFB3261E), MaterialTheme.colorScheme.error)
 
 private data class OpcionRol(
     val rol: Rol,
@@ -133,20 +147,6 @@ private val OPCIONES_ROL = listOf(
 
 @Composable
 fun LoginScreen(sesion: SesionViewModel, onIngresoExitoso: () -> Unit) {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val statusAnterior = controller?.isAppearanceLightStatusBars
-        val navegacionAnterior = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightStatusBars = true
-        controller?.isAppearanceLightNavigationBars = true
-        onDispose {
-            if (statusAnterior != null) controller?.isAppearanceLightStatusBars = statusAnterior
-            if (navegacionAnterior != null) controller?.isAppearanceLightNavigationBars = navegacionAnterior
-        }
-    }
-
     val context = LocalContext.current
     val prefs = context.preferenciasIngreso
     val alcance = rememberCoroutineScope()
@@ -280,7 +280,7 @@ private fun MarcaAquaChile(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(AquaAzul),
+            .background(colorTema(AquaAzul, MaterialTheme.colorScheme.surfaceContainerHigh)),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -328,10 +328,10 @@ private fun TarjetaRol(
             .height(56.dp)
             .shadow(if (seleccionado) 4.dp else 2.dp, forma)
             .clip(forma)
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .border(
                 width = if (seleccionado) 2.dp else 1.dp,
-                color = if (seleccionado) AzulAccion else BordeTarjeta,
+                color = if (seleccionado) MaterialTheme.colorScheme.primary else BordeTarjeta,
                 shape = forma
             )
             .selectable(
@@ -352,7 +352,7 @@ private fun TarjetaRol(
             Icon(
                 painter = painterResource(opcion.icono),
                 contentDescription = null,
-                tint = if (seleccionado) AzulAccion else Color(0xFF475569),
+                tint = if (seleccionado) colorTema(AzulAccion, MaterialTheme.colorScheme.primary) else colorTema(Color(0xFF475569), MaterialTheme.colorScheme.onSurfaceVariant),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -424,7 +424,7 @@ private fun TarjetaCredenciales(
         modifier = modifier
             .shadow(4.dp, forma)
             .clip(forma)
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -455,7 +455,7 @@ private fun TarjetaCredenciales(
                 enabled = !ui.ocupado,
                 textStyle = estilo,
                 singleLine = true,
-                cursorBrush = SolidColor(AzulAccion),
+                cursorBrush = SolidColor(colorTema(AzulAccion, MaterialTheme.colorScheme.primary)),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(
                     onNext = { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
@@ -474,7 +474,7 @@ private fun TarjetaCredenciales(
                 modifier = campo,
                 enabled = !ui.ocupado,
                 textStyle = estilo,
-                cursorBrush = SolidColor(AzulAccion),
+                cursorBrush = SolidColor(colorTema(AzulAccion, MaterialTheme.colorScheme.primary)),
                 textObfuscationMode = if (mostrarClave) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 keyboardOptions = KeyboardOptions(
                     autoCorrectEnabled = false,
@@ -678,7 +678,7 @@ private fun TarjetaAcceso(accesoCloud: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier
             .shadow(4.dp, forma)
             .clip(forma)
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -688,7 +688,7 @@ private fun TarjetaAcceso(accesoCloud: Boolean, modifier: Modifier = Modifier) {
                 fontSize = 14.sp,
                 lineHeight = 15.sp,
                 letterSpacing = 0.3.sp,
-                color = AzulAccion
+                color = MaterialTheme.colorScheme.primary
             )
         )
         Spacer(Modifier.height(4.dp))
@@ -710,7 +710,7 @@ private fun TarjetaAcceso(accesoCloud: Boolean, modifier: Modifier = Modifier) {
         if (accesoCloud && claveDePrueba.isEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Usa la contraseña asignada a tu cuenta.",
+                text = "Contraseña: aquaflow123",
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall.copy(color = TextoSecundario)
             )

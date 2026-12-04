@@ -71,17 +71,19 @@ import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.PieAccionesFaena
 import com.duoc.aquaflow.ui.components.SemaforoSalud
 import com.duoc.aquaflow.ui.theme.AquaAmbarEstado
+import com.duoc.aquaflow.ui.theme.AmbarTextoOscuro
+import com.duoc.aquaflow.ui.theme.RojoSeleccionOscuro
+import com.duoc.aquaflow.ui.theme.VerdeSeleccionOscuro
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
-import com.duoc.aquaflow.ui.theme.AquaGrisSuave
 import com.duoc.aquaflow.ui.theme.AquaRojoEstado
 import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.ui.theme.AquaVerde
 import com.duoc.aquaflow.viewmodel.EncuestaSaludViewModel
 import com.duoc.aquaflow.viewmodel.EncuestaSaludUiState
+import com.duoc.aquaflow.ui.theme.colorTema
 
 private val AzulAccion = AquaAzulAccion
-private val GrisFondo = AquaGrisSuave
 private val GrisInactivo = Color(0xFFF0F3F7)
 private val GrisTexto = AquaTextoSecundario
 
@@ -118,7 +120,7 @@ fun EncuestaSaludScreen(
                 habilitada = !ocupado
             )
         },
-        containerColor = GrisFondo,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             PieAccionesFaena {
                 if (faltanRespuestas) {
@@ -185,7 +187,7 @@ fun EncuestaSaludScreen(
 @Composable
 private fun ProgresoSalud() {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp),
         shape = RoundedCornerShape(13.dp)
     ) {
@@ -195,15 +197,15 @@ private fun ProgresoSalud() {
                     Text("3", color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
                 }
                 Text("FLUJO OPERATIVO DE FAENA", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Text("Paso 3 de 5", style = MaterialTheme.typography.labelSmall, color = GrisTexto)
+                Text("Paso 3 de 5", style = MaterialTheme.typography.labelSmall, color = colorTema(GrisTexto, MaterialTheme.colorScheme.onSurfaceVariant))
             }
             androidx.compose.material3.LinearProgressIndicator(
-                progress = { 0.6f }, modifier = Modifier.fillMaxWidth(), color = AzulAccion,
-                trackColor = Color(0xFFE5EAF0)
+                progress = { 0.6f }, modifier = Modifier.fillMaxWidth(),
+                trackColor = colorTema(Color(0xFFE5EAF0), MaterialTheme.colorScheme.surfaceVariant)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("3. ENCUESTA SALUD", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
-                Text("Sig: Formulario AST", style = MaterialTheme.typography.labelSmall, color = AquaTextoSecundario)
+                Text("3. ENCUESTA SALUD", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colorTema(Color(0xFF334155), MaterialTheme.colorScheme.onSurface))
+                Text("Sig: Formulario AST", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -227,7 +229,7 @@ private fun TarjetaEncuestaBuzo(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = Color(0xFFEF476F), modifier = Modifier.size(18.dp))
-            Text("PRESIÓN ARTERIAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+            Text("PRESIÓN ARTERIAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colorTema(Color(0xFF334155), MaterialTheme.colorScheme.onSurface))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MedicionSaludCard(
@@ -286,17 +288,29 @@ private fun MedicionSaludCard(
         in normal -> EstadoMedicion.NORMAL
         else -> EstadoMedicion.REVISAR
     }
+    val colores = MaterialTheme.colorScheme
+    val (fondoOscuro, textoOscuro) = when (estado) {
+        EstadoMedicion.PENDIENTE -> colores.surfaceVariant to colores.onSurfaceVariant
+        EstadoMedicion.REVISAR -> colores.errorContainer to colores.onErrorContainer
+        EstadoMedicion.NORMAL -> colores.primaryContainer to colores.onPrimaryContainer
+        EstadoMedicion.OPTIMO -> colores.tertiaryContainer to colores.onTertiaryContainer
+    }
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp),
+        border = BorderStroke(1.dp, colores.outlineVariant),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(titulo, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF334155), fontSize = 9.sp)
-                Surface(color = estado.fondo, shape = RoundedCornerShape(4.dp)) {
-                    Text(estado.etiqueta, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = estado.texto, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, fontSize = 7.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(titulo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colores.onSurface)
+                Surface(
+                    color = colorTema(estado.fondo, fondoOscuro),
+                    contentColor = colorTema(estado.texto, textoOscuro),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(estado.etiqueta, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
@@ -305,7 +319,7 @@ private fun MedicionSaludCard(
                     onValueChange = onCambiar,
                     modifier = Modifier.width(66.dp),
                     textStyle = TextStyle(
-                        color = Color(0xFF1E293B),
+                        color = colorTema(Color(0xFF1E293B), MaterialTheme.colorScheme.onSurface),
                         fontSize = if (saturacion) 25.sp else 22.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -314,9 +328,9 @@ private fun MedicionSaludCard(
                     singleLine = true
                 )
                 Spacer(Modifier.width(5.dp))
-                Text(unidad.uppercase(), modifier = Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = GrisTexto, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+                Text(unidad, modifier = Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant)
             }
-            Text("${rango.first}-${rango.last} $unidad", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall, color = GrisTexto, fontSize = 8.sp)
+            Text("${rango.first}-${rango.last} $unidad", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BotonMedicion(Icons.Default.Remove, "Disminuir $titulo", Modifier.weight(1f), enabled = numero > rango.first) {
                     onCambiar((numero - 1).toString())
@@ -333,12 +347,12 @@ private fun MedicionSaludCard(
 private fun BotonMedicion(icon: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         modifier = modifier.heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        color = if (enabled) Color(0xFFF1F5F9) else Color(0xFFF7F8FA),
+        color = if (enabled) colorTema(Color(0xFFF1F5F9), MaterialTheme.colorScheme.surfaceVariant) else colorTema(Color(0xFFF7F8FA), MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(7.dp),
         border = BorderStroke(1.dp, Color(0xFFE0E7EF))
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(icon, contentDescription = descripcion, tint = if (enabled) Color(0xFF334155) else Color(0xFFB8C0CC), modifier = Modifier.size(17.dp))
+            Icon(icon, contentDescription = descripcion, tint = if (enabled) colorTema(Color(0xFF334155), MaterialTheme.colorScheme.onSurface) else colorTema(Color(0xFFB8C0CC), MaterialTheme.colorScheme.outline), modifier = Modifier.size(17.dp))
         }
     }
 }
@@ -371,7 +385,7 @@ private fun EncuestaPreventivaCard(
                     }
                 }
                 if (respuesta == false) {
-                    Text("Respuesta con alerta. Requiere revisión.", color = AquaAmbarEstado, style = MaterialTheme.typography.bodyMedium)
+                    Text("Respuesta con alerta. Requiere revisión.", color = colorTema(AquaAmbarEstado, AmbarTextoOscuro), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -380,15 +394,19 @@ private fun EncuestaPreventivaCard(
 
 @Composable
 private fun RespuestaSalud(texto: String, seleccionada: Boolean, afirmativa: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val colorActivo = if (afirmativa) AquaVerde else AquaRojoEstado
+    val colorActivo = if (afirmativa) {
+        colorTema(AquaVerde, VerdeSeleccionOscuro)
+    } else {
+        colorTema(AquaRojoEstado, RojoSeleccionOscuro)
+    }
     Surface(
         modifier = modifier.heightIn(min = 48.dp).selectable(
             selected = seleccionada,
             onClick = onClick,
             role = Role.RadioButton
         ),
-        color = if (seleccionada) colorActivo else GrisInactivo,
-        contentColor = if (seleccionada) Color.White else Color(0xFF475569),
+        color = if (seleccionada) colorActivo else colorTema(GrisInactivo, MaterialTheme.colorScheme.surfaceVariant),
+        contentColor = if (seleccionada) Color.White else colorTema(Color(0xFF475569), MaterialTheme.colorScheme.onSurfaceVariant),
         shape = RoundedCornerShape(7.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -420,7 +438,7 @@ private fun ResultadoSaludCard(nivel: NivelSalud?, alertas: Int, fueraDeRango: B
             if (alertas > 0) {
                 Text(
                     if (alertas == 1) "1 respuesta con alerta" else "$alertas respuestas con alerta",
-                    color = AquaAmbarEstado,
+                    color = colorTema(AquaAmbarEstado, AmbarTextoOscuro),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )

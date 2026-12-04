@@ -1,6 +1,5 @@
 package com.duoc.aquaflow.ui.screens
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -61,20 +60,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -86,7 +87,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import com.duoc.aquaflow.data.repository.ResultadoMeteorologia
 import com.duoc.aquaflow.domain.Reglas
 import com.duoc.aquaflow.model.CENTROS_MARITIMOS
@@ -103,12 +103,17 @@ import com.duoc.aquaflow.ui.components.AquaSectionCard
 import com.duoc.aquaflow.ui.components.BarraFaena
 import com.duoc.aquaflow.ui.components.CampoFecha
 import com.duoc.aquaflow.ui.components.PieAccionesFaena
+import com.duoc.aquaflow.ui.theme.AzulAccionOscura
 import com.duoc.aquaflow.ui.theme.AquaAzulMedio
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
 import com.duoc.aquaflow.ui.theme.AquaGrisSuave
 import com.duoc.aquaflow.ui.theme.AquaVerde
+import com.duoc.aquaflow.ui.theme.FondoModal
+import com.duoc.aquaflow.ui.theme.RojoSeleccionOscuro
+import com.duoc.aquaflow.ui.theme.VerdeSeleccionOscuro
 import com.duoc.aquaflow.viewmodel.FaenaUiState
 import com.duoc.aquaflow.viewmodel.MeteorologiaUi
+import com.duoc.aquaflow.ui.theme.colorTema
 
 private const val TURNO_MAREA_PREDEFINIDO = "Mañana (08:30 - 14:30)"
 
@@ -130,16 +135,7 @@ fun AperturaFaenaScreen(
     onEditarImc: ((String) -> Unit)? = null,
     editandoResumen: Boolean = false
 ) {
-    val view = LocalView.current
     val focusManager = LocalFocusManager.current
-    DisposableEffect(view) {
-        val controller = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
-        val aparienciaAnterior = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose {
-            if (aparienciaAnterior != null) controller.isAppearanceLightStatusBars = aparienciaAnterior
-        }
-    }
     var confirmarSalida by rememberSaveable { mutableStateOf(false) }
     var mostrarMenuAcciones by rememberSaveable { mutableStateOf(false) }
     var calendarioActivo by rememberSaveable { mutableStateOf<CalendarioVigencia?>(null) }
@@ -186,6 +182,7 @@ fun AperturaFaenaScreen(
             title = { Text("Recuperar última apertura") },
             text = { Text("La apertura guardada reemplazará los datos en pantalla. Cancela si necesitas guardar primero los cambios actuales.") },
             confirmButton = {
+                DesactivarOscurecimientoNativo()
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -214,6 +211,7 @@ fun AperturaFaenaScreen(
             title = { Text("¿Salir de la apertura?") },
             text = { Text("Si sales ahora, perderás los cambios sin guardar. El borrador que ya guardaste se conservará.") },
             confirmButton = {
+                DesactivarOscurecimientoNativo()
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -241,7 +239,11 @@ fun AperturaFaenaScreen(
     }
 
     Scaffold(
-        containerColor = AquaGrisSuave,
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            if (confirmarSalida || confirmarRecuperacion) drawRect(FondoModal)
+        },
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             BarraFaena(
                 titulo = "Apertura de faena",
@@ -312,7 +314,15 @@ fun AperturaFaenaScreen(
         },
         bottomBar = {
             PieAccionesFaena {
-                ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                ui.error?.let {
+                    Text(
+                        it,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 ui.mensaje?.let {
                     Text(
                         it,
@@ -704,7 +714,7 @@ private fun TarjetaBuzo(
 private fun ProgresoApertura() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(14.dp)
     ) {
@@ -713,7 +723,9 @@ private fun ProgresoApertura() {
                 Text("Apertura y buceo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text("Paso 1 de 5", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
-            LinearProgressIndicator(progress = { 0.2f }, modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceVariant)
+            LinearProgressIndicator(progress = { 0.2f }, modifier = Modifier.fillMaxWidth(),
+                color = colorTema(MaterialTheme.colorScheme.primary, AzulAccionOscura),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant)
             Text("Siguiente: Inspección de equipos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -896,14 +908,14 @@ private fun OperationalValueField(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small,
-            color = AquaGrisSuave
+            color = colorTema(AquaGrisSuave, MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Row(
                 modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(icon, contentDescription = null, tint = AquaAzulMedio, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, tint = colorTema(AquaAzulMedio, MaterialTheme.colorScheme.onSurfaceVariant), modifier = Modifier.size(18.dp))
                 Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
         }
@@ -968,13 +980,13 @@ private fun CondicionChoice(
             .testTag(testTag),
         shape = RoundedCornerShape(16.dp),
         color = when {
-            afirmativaSeleccionada -> AquaVerde
-            negativaSeleccionada -> MaterialTheme.colorScheme.error
+            afirmativaSeleccionada -> colorTema(AquaVerde, VerdeSeleccionOscuro)
+            negativaSeleccionada -> colorTema(MaterialTheme.colorScheme.error, RojoSeleccionOscuro)
             else -> MaterialTheme.colorScheme.surfaceVariant
         },
         contentColor = when {
-            afirmativaSeleccionada -> MaterialTheme.colorScheme.onTertiary
-            negativaSeleccionada -> MaterialTheme.colorScheme.onError
+            afirmativaSeleccionada -> colorTema(MaterialTheme.colorScheme.onTertiary, Color.White)
+            negativaSeleccionada -> colorTema(MaterialTheme.colorScheme.onError, Color(0xFFFFF4F5))
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         border = if (seleccionada && !positiva) CardDefaults.outlinedCardBorder() else null
@@ -992,6 +1004,12 @@ private fun CondicionChoice(
             Text(texto, style = MaterialTheme.typography.labelLarge)
         }
     }
+}
+
+@Composable
+private fun DesactivarOscurecimientoNativo() {
+    val ventana = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect { ventana?.setDimAmount(0f) }
 }
 
 @Preview(showBackground = true)

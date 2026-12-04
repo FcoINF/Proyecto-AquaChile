@@ -44,11 +44,9 @@ import com.duoc.aquaflow.ui.components.SeccionFotos
 import com.duoc.aquaflow.ui.theme.AquaAzulAccion
 import com.duoc.aquaflow.ui.theme.AquaAzulAccionSuave
 import com.duoc.aquaflow.ui.theme.AquaFlowTheme
-import com.duoc.aquaflow.ui.theme.AquaGrisSuave
-import com.duoc.aquaflow.ui.theme.AquaRojoEstado
-import com.duoc.aquaflow.ui.theme.AquaTextoSecundario
 import com.duoc.aquaflow.viewmodel.ChecklistViewModel
 import kotlinx.coroutines.launch
+import com.duoc.aquaflow.ui.theme.colorTema
 
 @Composable
 fun ChecklistScreen(
@@ -176,7 +174,7 @@ fun ChecklistScreenContent(
                 habilitada = !ocupado
             )
         },
-        containerColor = AquaGrisSuave
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -194,12 +192,16 @@ fun ChecklistScreenContent(
                 item { ProgresoChecklist() }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(color = AquaAzulAccionSuave, shape = RoundedCornerShape(9.dp)) {
-                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.padding(7.dp).size(18.dp), tint = AquaAzulAccion)
+                        Surface(
+                            color = colorTema(AquaAzulAccionSuave, MaterialTheme.colorScheme.primaryContainer),
+                            contentColor = colorTema(AquaAzulAccion, MaterialTheme.colorScheme.onPrimaryContainer),
+                            shape = RoundedCornerShape(9.dp)
+                        ) {
+                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.padding(7.dp).size(18.dp))
                         }
                         Text(
                             "EQUIPOS CRÍTICOS DE BUCEO",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = colorTema(Color(0xFF334155), MaterialTheme.colorScheme.onSurface))
                         )
                     }
                 }
@@ -226,7 +228,7 @@ fun ChecklistScreenContent(
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (item.estado == EstadoEquipo.NO_CUMPLE) AquaRojoEstado else AquaTextoSecundario,
+                                color = if (item.estado == EstadoEquipo.NO_CUMPLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         }
@@ -293,7 +295,7 @@ fun ChecklistScreenContent(
                                     enabled = !ocupado,
                                     onClick = { alcance.launch { lista.animateScrollToItem(primerPendiente + 2) } },
                                     color = Color.Transparent,
-                                    contentColor = if (ocupado) MaterialTheme.colorScheme.onSurfaceVariant else AquaAzulAccion
+                                    contentColor = if (ocupado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -326,7 +328,7 @@ fun ChecklistScreenContent(
 private fun ProgresoChecklist() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(14.dp)
     ) {
@@ -338,10 +340,10 @@ private fun ProgresoChecklist() {
                 Text("FLUJO OPERATIVO DE FAENA", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                 Text("Paso 2 de 5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth(), color = AquaAzulAccion, trackColor = Color(0xFFE5EAF0))
+            LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth(), trackColor = colorTema(Color(0xFFE5EAF0), MaterialTheme.colorScheme.surfaceVariant))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("2. INSPECCIÓN DE EQUIPOS", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
-                Text("Sig: Encuesta Salud", style = MaterialTheme.typography.labelSmall, color = AquaTextoSecundario)
+                Text("2. INSPECCIÓN DE EQUIPOS", style = MaterialTheme.typography.labelSmall, color = colorTema(Color(0xFF334155), MaterialTheme.colorScheme.onSurface))
+                Text("Sig: Encuesta Salud", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

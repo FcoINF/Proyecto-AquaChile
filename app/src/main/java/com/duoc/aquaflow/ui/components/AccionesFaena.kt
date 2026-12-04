@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.duoc.aquaflow.ui.theme.coloresBotonPrincipal
 
 @Composable
 fun PieAccionesFaena(content: @Composable ColumnScope.() -> Unit) {
@@ -38,6 +39,7 @@ fun AccionFaena(texto: String, enabled: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = enabled,
+        colors = coloresBotonPrincipal(),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.small
     ) {

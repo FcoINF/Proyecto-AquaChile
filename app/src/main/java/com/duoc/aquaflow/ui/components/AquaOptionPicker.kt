@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.duoc.aquaflow.ui.theme.FondoModal
 
 data class AquaPickerOption(
     val id: String,
@@ -119,6 +120,7 @@ fun AquaOptionPickerEnriquecido(
             onDismissRequest = { open = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.surface,
+            scrimColor = FondoModal,
             contentColor = colors.onSurface,
             tonalElevation = 0.dp
         ) {
