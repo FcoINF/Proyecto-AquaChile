@@ -3,10 +3,10 @@ export const centros = [
 ].map((nombre, index) => [`CENTRO-${index + 1}`, `Centro Demo ${nombre}`]);
 
 export const equipos = [
-  ['MALETA_AIRE', 'Maleta de suministro de aire'],
-  ['FILTROS_COMPRESOR', 'Filtros del compresor'],
-  ['ALETAS', 'Aletas y equipamiento personal'],
-  ['CENSUS', 'Equipo Census']
+  ['MALETA_AIRE', 'Maleta de Suministro de Aire', 'SUMINISTRO PRIMARIO', 'Verificación de manifold, válvulas de alivio, manómetro análogo y presurización de línea principal.'],
+  ['FILTROS_COMPRESOR', 'Filtros del Compresor', 'COMPRESOR', 'Test de CO/CO2 con tubo colorimétrico OK. Purgas automáticas drenadas y carbón activo.'],
+  ['ALETAS', 'Aletas y Equipamiento Personal', 'INDIVIDUAL BUZO', 'Prueba de tirantes de aletas, ensamble de hebillas y estanqueidad de traje seco/casco KMB.'],
+  ['CENSUS', 'Dispositivo Census', 'MONITOREO Y CONTROL', 'Consola de monitoreo de profundidad, velocidad de ascenso/descenso y telemetría conectada.']
 ];
 
 export const categorias = [
@@ -16,8 +16,8 @@ export const categorias = [
 ];
 
 export const saludPreguntas = [
-  '¿Se siente apto físicamente?',
-  '¿Descansó adecuadamente y se encuentra sin fatiga?',
+  '¿Apto físicamente hoy? (Sin dolor de oídos, congestión ni barotraumas)',
+  '¿Descansó adecuado y sin fatiga? (Mínimo 8 horas de sueño en pontón)',
   '¿Libre de fármacos y alcohol en las últimas 24 horas?'
 ];
 
@@ -52,29 +52,39 @@ export const group = (title, body) => `<fieldset class="form-group stack"><legen
 
 function fichaCampos(prefix, ficha, buzos) {
   return field(prefix + 'id', 'Buzo', { type: buzos, value: ficha.id }) +
+    '<strong>Ficha de salud del buzo</strong><div class="fields">' +
     field(prefix + 'edad', 'Edad', { type: 'number', min: 18, max: 80, value: ficha.edad }) +
-    field(prefix + 'imc', 'IMC', { type: 'number', min: 10, max: 60, step: '0.1', value: ficha.imc }) +
+    field(prefix + 'imc', 'IMC', { type: 'number', min: 10, max: 60, step: '0.1', value: ficha.imc }) + '</div>' +
+    respuesta(prefix + 'examen', 'Examen preocupacional vigente', ficha.examenPreocupacionalVigente, true) +
+    field(prefix + 'vigencia', 'Vigencia examen', { type: 'date', value: iso(ficha.vigenciaExamenPreocupacional) }) +
     field(prefix + 'puntaje', 'Puntaje Calbuco', { type: 'number', min: 0, max: 100, value: ficha.puntajeCalbuco }) +
-    field(prefix + 'vigencia', 'Vigencia examen preocupacional', { type: 'date', value: iso(ficha.vigenciaExamenPreocupacional) }) +
-    field(prefix + 'examen', 'Examen preocupacional vigente', { type: 'checkbox', value: ficha.examenPreocupacionalVigente }) +
-    field(prefix + 'test', 'Test de esfuerzo vigente', { type: 'checkbox', required: false, value: ficha.testEsfuerzoVigente }) +
+    respuesta(prefix + 'test', 'Test de esfuerzo vigente', ficha.testEsfuerzoVigente) +
     field(prefix + 'vigenciaTest', 'Vigencia test de esfuerzo', { type: 'date', required: false, value: iso(ficha.vigenciaTestEsfuerzo) });
 }
 
 export function aperturaCampos(datos, buzos) {
   const opciones = buzos.map(buzo => [buzo.id, buzo.nombre]);
   const titular = { id: datos.buzoId, edad: datos.edadBuzo, imc: datos.imcBuzo, ...datos };
-  return group('Datos operativos', `<div class="fields">${field('centro', 'Centro de cultivo', { type: centros, value: datos.centroId })}
-    ${field('fecha', 'Fecha', { type: 'date', value: iso(datos.fecha) })}
-    ${field('hora', 'Hora', { type: 'time', value: datos.hora })}</div>`) +
-    group('Buzo técnico asignado', `<div class="fields">${fichaCampos('titular-', titular, opciones)}</div>`) +
-    group('Buzo de emergencia', `<div class="fields">${fichaCampos('reserva-', datos.buzoEmergencia || {}, opciones)}</div>`) +
-    group('Condiciones iniciales', [
-      ['condicionesListas', 'Verifiqué las condiciones ambientales en terreno'],
+  return {
+    operativo: `<div class="stack">${field('centro', 'Centro de Cultivo', { type: centros, value: datos.centroId })}
+      ${field('fecha', 'Fecha de Faena', { type: 'date', value: iso(datos.fecha) })}
+      <div class="field-readonly"><strong>Turno de Marea</strong><span>Mañana (08:30 - 14:30)</span></div>
+      ${field('hora', 'Hora de la Faena', { type: 'time', value: datos.hora })}</div>`,
+    titular: `<div class="stack">${fichaCampos('titular-', titular, opciones)}</div>`,
+    reserva: `<div class="stack">${fichaCampos('reserva-', datos.buzoEmergencia || {}, opciones)}</div>`,
+    condiciones: [
       ['embarcacionLista', 'Embarcación o plataforma de apoyo lista'],
       ['buzoEmergenciaDisponible', 'Buzo de emergencia disponible y apto'],
       ['comunicacionesOperativas', 'Comunicaciones y respuesta de emergencia operativas']
-    ].map(([key, label]) => field(key, label, { type: 'checkbox', value: datos[key] })).join(''));
+    ].map(([key, label]) => respuesta(key, label, datos[key], true)).join('')
+  };
+}
+
+function respuesta(name, label, value, required = false) {
+  return `<fieldset class="answer-group"><legend>${label}</legend><div>
+    ${siNo.map(([answer, title]) => `<label><input type="radio" name="${name}" value="${answer}"${required ? ' required' : ''}
+      ${String(value) === answer ? ' checked' : ''}><span>${title}</span></label>`).join('')}
+  </div></fieldset>`;
 }
 
 function leerFicha(prefix, values, buzos) {
@@ -84,9 +94,9 @@ function leerFicha(prefix, values, buzos) {
     id: buzo.id, nombre: buzo.nombre, categoria: buzo.categoria,
     edad: Number(values.get(prefix + 'edad')), imc: Number(values.get(prefix + 'imc')),
     puntajeCalbuco: Number(values.get(prefix + 'puntaje')),
-    examenPreocupacionalVigente: values.has(prefix + 'examen'),
+    examenPreocupacionalVigente: values.get(prefix + 'examen') === 'true',
     vigenciaExamenPreocupacional: fechaApi(values.get(prefix + 'vigencia')),
-    testEsfuerzoVigente: values.has(prefix + 'test'),
+    testEsfuerzoVigente: values.get(prefix + 'test') === 'true',
     vigenciaTestEsfuerzo: fechaApi(values.get(prefix + 'vigenciaTest'))
   };
 }
@@ -105,17 +115,25 @@ export function leerApertura(values, buzos, original = {}) {
     examenPreocupacionalVigente: titular.examenPreocupacionalVigente,
     vigenciaExamenPreocupacional: titular.vigenciaExamenPreocupacional,
     testEsfuerzoVigente: titular.testEsfuerzoVigente, vigenciaTestEsfuerzo: titular.vigenciaTestEsfuerzo,
-    buzoEmergencia: reserva, buzoEmergenciaDisponible: values.has('buzoEmergenciaDisponible'),
-    condicionesListas: values.has('condicionesListas'), embarcacionLista: values.has('embarcacionLista'),
-    comunicacionesOperativas: values.has('comunicacionesOperativas')
+    buzoEmergencia: reserva, buzoEmergenciaDisponible: values.get('buzoEmergenciaDisponible') === 'true',
+    condicionesListas: values.has('condicionesListas'), embarcacionLista: values.get('embarcacionLista') === 'true',
+    comunicacionesOperativas: values.get('comunicacionesOperativas') === 'true'
   };
 }
 
 export function saludCampos(prefix, values = {}, required = true) {
-  return `<div class="fields">${field(prefix + 'sistolica', 'Presión sistólica', { type: 'number', min: 70, max: 250, value: values.sistolica, required })}
-    ${field(prefix + 'diastolica', 'Presión diastólica', { type: 'number', min: 40, max: 150, value: values.diastolica, required })}
-    ${field(prefix + 'saturacion', 'Saturación de oxígeno (%)', { type: 'number', min: 50, max: 100, value: values.saturacion, required })}</div>` +
-    saludPreguntas.map((question, i) => field(prefix + i, question, { type: siNo, value: values.respuestas?.[i], required })).join('');
+  const measurement = (key, label, unit, min, max, wide = '') =>
+    `<div class="measurement ${wide}"><strong>${label}</strong>
+      <span class="chip" data-measure-status>${values[key] ? 'REGISTRADO' : 'PENDIENTE'}</span>
+      <div class="measurement-value"><input type="number" name="${prefix + key}" aria-label="${label}" placeholder="0" min="${min}" max="${max}"
+        value="${escape(values[key])}"${required ? ' required' : ''}><b>${unit}</b></div>
+      <small>${min}–${max} ${unit}</small>
+      <div class="fields"><button type="button" class="secondary" data-measure="-1" aria-label="Disminuir ${label}"${!values[key] || values[key] <= min ? ' disabled' : ''}>−</button>
+      <button type="button" class="secondary" data-measure="1" aria-label="Aumentar ${label}">+</button></div></div>`;
+  return `<strong class="pressure-heading"><span aria-hidden="true">♡</span> PRESIÓN ARTERIAL</strong><div class="fields">${measurement('sistolica','SISTÓLICA','mmHg',70,250)}
+    ${measurement('diastolica','DIASTÓLICA','mmHg',40,150)}
+    ${measurement('saturacion','SPO₂','%',50,100,'full')}</div>` +
+    `<section class="native-card stack"><h3>Encuesta preventiva</h3>${saludPreguntas.map((question, i) => respuesta(prefix + i, `${i + 1}. ${question}`, values.respuestas?.[i], required)).join('')}</section>`;
 }
 
 export function leerSalud(prefix, values) {
@@ -125,23 +143,32 @@ export function leerSalud(prefix, values) {
   return { sistolica: +numbers[0], diastolica: +numbers[1], saturacion: +numbers[2], respuestas: answers.map(v => v === 'true') };
 }
 
-export function camposExpediente(data, reserva) {
+export function camposExpediente(data, reserva, buzo) {
   const ast = data.ast || {};
-  return group('Checklist de equipos', equipos.map(([id, name]) => {
+  const healthCard = (label, name, prefix, values = {}, open = false) => `<details class="native-card health-card"${open ? ' open' : ''}>
+    <summary><span class="native-card-title"><span class="health-shield" aria-hidden="true">⬟</span><span><strong>${label}</strong>
+      <small>${escape(name)} · <span data-health-count>${values.respuestas?.length || 0}</span> de 3 respuestas</small></span></span><span aria-hidden="true">⌄</span></summary>
+    <div class="native-card-body">${saludCampos(prefix, values, false)}</div></details>`;
+  const stages = [equipos.map(([id, name, category, description], index) => {
     const item = data.checklist.find(row => row.equipo === id);
-    return field(id, name, {
-      type: [['CUMPLE', 'Cumple'], ['NO_CUMPLE', 'No cumple'], ['OBSERVADO', 'Observado'], ['PENDIENTE', 'Pendiente']],
-      value: item?.estado, required: false
-    });
-  }).join('')) +
-  group('Salud inicial · Buzo técnico', saludCampos('titular-', data.saludInicial || {}, false)) +
-  (reserva ? group('Salud inicial · Buzo de emergencia', saludCampos('reserva-', data.saludReserva?.encuesta || {}, false)) : '') +
-  group('Análisis Seguro de Trabajo', field('tipologia', 'Tipo de tarea', { value: ast.tipologia, required: false }) +
-    astPreguntas.map((question, i) => field('ast-' + i, question, { type: siNo, value: ast.respuestas?.[i], required: false })).join('') +
+    const options = [['CUMPLE', 'Cumple', '✓'], ['NO_CUMPLE', 'No Cumple', '×'], ['OBSERVADO', 'Observado', '▲']];
+    return `<fieldset class="equipment" data-equipment="${id}" data-status="${item?.estado || 'PENDIENTE'}" aria-label="${name}">
+      <div class="equipment-head"><span class="equipment-glyph" aria-hidden="true">${['▣','⚙','⬟','◫'][index]}</span><div>
+      <div class="row"><small>EQUIPO ${String(index + 1).padStart(2,'0')} · ${category}</small><small class="chip">FOTO OBLIGATORIA</small></div>
+      <h3>${name}</h3><p>${description}</p></div></div><div class="equipment-status">${options.map(([value, label, glyph]) =>
+        `<label><input type="radio" name="${id}" value="${value}"${item?.estado === value ? ' checked' : ''}><span>${glyph} ${label}</span></label>`).join('')}</div>
+      <div data-equipment-photos="${id}"></div></fieldset>`;
+  }).join(''),
+  healthCard('Buzo técnico', buzo, 'titular-', data.saludInicial, true) +
+  (reserva ? healthCard('Buzo de emergencia', reserva.nombre, 'reserva-', data.saludReserva?.encuesta) : ''),
+  group('Formulario AST', field('tipologia', 'Tipo de tarea', { value: ast.tipologia, required: false }) +
+    astPreguntas.map((question, i) => respuesta('ast-' + i, question, ast.respuestas?.[i])).join('') +
     field('nuevoAst', 'Requiere un nuevo AST', { type: 'checkbox', value: ast.requiereNuevoAst, required: false }) +
     `<div id="ast-steps" class="stack">${pasosAstCampos(ast.pasos || [])}</div>
-      <button type="button" class="secondary" id="add-ast-step">Agregar paso al AST</button>`) +
-  group('Tareas', tareasCampos(data.tareas));
+      <button type="button" class="secondary" id="add-ast-step">Agregar paso al AST</button>`),
+  group('Checklist de tareas', `${tareasCampos(data.tareas)}<div id="extra-tasks" class="stack"></div>
+    <button type="button" class="secondary" id="add-task">Agregar tarea</button>`)];
+  return stages.map((body, i) => `<section data-pre-stage="${i + 2}" class="stack"${i === 0 ? '' : ' hidden'}>${body}</section>`).join('');
 }
 
 export function pasosAstCampos(items, offset = 0) {

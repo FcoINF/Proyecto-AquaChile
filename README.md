@@ -11,7 +11,9 @@ La página principal usa las cuentas de Spring Boot. Supervisor y Jefatura compa
 3. Configura `AQUAFLOW_API_URL` con el origen HTTPS del backend, sin el sufijo `/api`. Despliega la web y abre la URL en Chrome para Android o Safari para iPhone. La conexión HTTPS permite solicitar cámara y ubicación.
 4. Si una instalación Android debe ver los mismos expedientes, usa la variante Android configurada con `aquaflowApiUrl` hacia el mismo backend Spring Boot. La variante Android que usa Cloudflare para el ingreso guarda sus expedientes en el teléfono.
 
-`/demo.html` sigue disponible para presentar datos ficticios sin configurar la API. Esa demo usa almacenamiento local propio. Para trabajo conectado, la página principal incluye apertura validada, checklist, encuestas de salud, AST, tareas, evidencias, decisión, inicio, cierre, historial y fichas básicas de buzos. Imprimir o guardar como PDF usa el diálogo del navegador.
+`/demo.html` abre las mismas pantallas con datos ficticios, sin configurar la API. Usa `supervisor` o `jefe` con la contraseña de demostración mostrada en esa pantalla. Los datos de práctica se guardan en IndexedDB y se mantienen fuera del backend.
+
+La interfaz web comparte con Android la tipografía Inter, la paleta, la navegación inferior y el flujo de cinco pantallas de preparación. El acceso conectado incluye evidencias, decisión, inicio, cierre, historial y fichas de buzos. Imprimir o guardar como PDF usa el diálogo del navegador.
 
 La web conectada requiere acceso al servidor. El almacenamiento sin conexión de Room, la comparación de fotos del APK y su generador PDF nativo son funciones específicas de Android que todavía requieren un equivalente web para lograr paridad completa.
 
